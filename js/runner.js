@@ -56,3 +56,20 @@ function buildRunner(scene, character, scale = 1) {
 
   return { container: outer, setRunning };
 }
+
+// shadeColor — lightens/darkens an integer color by a percentage.
+function shadeColor(color, percent) {
+  const c = Phaser.Display.Color.IntegerToColor(color);
+  const channel = (v) =>
+    Phaser.Math.Clamp(Math.round(v * (1 + percent / 100)), 0, 255);
+  return Phaser.Display.Color.GetColor(
+    channel(c.red), channel(c.green), channel(c.blue)
+  );
+}
+
+// fillTpl — replaces {key} placeholders in a localized template string.
+function fillTpl(str, map) {
+  return str.replace(/\{(\w+)\}/g, (match, key) =>
+    map && map[key] !== undefined ? String(map[key]) : match
+  );
+}

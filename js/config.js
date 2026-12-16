@@ -38,6 +38,69 @@ const CHARACTERS = [
   { glyph: "🐇", names: { en: "Rabbit", fr: "le lapin", de: "Hase" } },
 ];
 
+const MENU = {
+  pick: { en: "Choose a game!", fr: "Choisis un jeu !", de: "Wähle ein Spiel!" },
+  dash: { en: "Monster Dash", fr: "Monster Dash", de: "Monster Dash" },
+  lemon: { en: "Lemonade Stand", fr: "Le stand de limonade", de: "Der Limonadenstand" },
+};
+
+const LEMON = {
+  day: { en: "Day", fr: "Jour", de: "Tag" },
+  supplies: {
+    en: "Buy for the stand:",
+    fr: "Achète pour le stand :",
+    de: "Kaufe für den Stand:",
+  },
+  buyItem: {
+    en: "{n} {item}",
+    fr: "{n} {item}",
+    de: "{n} {item}",
+  },
+  coins: { en: "coins", fr: "pièces", de: "Münzen" },
+  buyButton: { en: "BUY", fr: "ACHETER", de: "KAUFEN" },
+  priceTitle: {
+    en: "Set your price per cup!",
+    fr: "Fixe ton prix par verre !",
+    de: "Lege deinen Preis pro Becher fest!",
+  },
+  done: { en: "DONE", fr: "PRÊT", de: "FERTIG" },
+  want: {
+    en: "I want {n} cups of lemonade!",
+    fr: "Je voudrais {n} verres de limonade !",
+    de: "Ich möchte {n} Becher Limonade!",
+  },
+  served: { en: "Cups served", fr: "Verres servis", de: "Becher serviert" },
+  serve: { en: "SERVE", fr: "SERVIR", de: "SERVIEREN" },
+  payQuestion: {
+    en: "{n} x {p} coins = ?",
+    fr: "{n} x {p} pièces = ?",
+    de: "{n} x {p} Münzen = ?",
+  },
+  noPay: {
+    en: "No! {n} x {p} = {a}",
+    fr: "Non ! {n} x {p} = {a}",
+    de: "Nein! {n} x {p} = {a}",
+  },
+  dayDone: {
+    en: "Day {d} finished! You earned {n} coins!",
+    fr: "Jour {d} terminé ! Tu as gagné {n} pièces !",
+    de: "Tag {d} beendet! Du hast {n} Münzen verdient!",
+  },
+  nextDay: { en: "NEXT DAY", fr: "JOUR SUIVANT", de: "NÄCHSTER TAG" },
+  win: {
+    en: "Your stand is famous! You win! 🏆 Tap to play again.",
+    fr: "Ton stand est célèbre ! Tu as gagné ! 🏆 Tape pour rejouer.",
+    de: "Dein Stand ist berühmt! Du hast gewonnen! 🏆 Tippe für ein neues Spiel.",
+  },
+};
+
+const LEMON_ITEMS = [
+  { id: "lemon", glyph: "🍋", names: { en: "lemons", fr: "citrons", de: "Zitronen" }, cost: 2 },
+  { id: "sugar", glyph: "🍬", names: { en: "sugars", fr: "sucres", de: "Zucker" }, cost: 1 },
+  { id: "ice", glyph: "🧊", names: { en: "ice cubes", fr: "glaçons", de: "Eiswürfel" }, cost: 1 },
+  { id: "cup", glyph: "🥤", names: { en: "cups", fr: "gobelets", de: "Becher" }, cost: 1 },
+];
+
 const RACE_WORDS = [
   { glyph: "🍎", labels: { en: "red apple", fr: "pomme rouge", de: "roter Apfel" } },
   { glyph: "🍏", labels: { en: "green apple", fr: "pomme verte", de: "grüner Apfel" } },
