@@ -40,7 +40,7 @@ class LanguageScene extends Phaser.Scene {
       button.on("pointerout", () => button.setScale(1));
       button.on("pointerup", () => {
         this.registry.set("lang", option.code);
-        this.scene.start("RaceScene");
+        this.scene.start("CharacterScene");
       });
       this.add
         .text(w / 2 + 50, option.y, names[option.code], {
