@@ -4,5 +4,5 @@ new Phaser.Game({
   width: 800,
   height: 600,
   backgroundColor: "#fdf3e0",
-  scene: [ShopScene],
+  scene: [LanguageScene, ShopScene],
 });

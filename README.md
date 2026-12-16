@@ -27,6 +27,14 @@ fully static.
 4. Correct → confetti, thanks, next customer. Wrong → the monster repeats the
    order with the key words shown; never a fail state.
 
+## Languages
+
+On the start screen the child picks **English 🇬🇧 / Français 🇫🇷 / Deutsch 🇩🇪**.
+Orders are then written and spoken in that language (browser speech synthesis),
+and shelf labels are localized — tap a label to hear the word. The 🌐 button in
+the shop returns to the language picker. Adding a language means adding a
+column to `orders`/`labels` in `js/config.js`.
+
 ## Levels (all data, see `js/config.js`)
 
 | Level | Skill blend |
