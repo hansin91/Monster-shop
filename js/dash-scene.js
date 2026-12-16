@@ -274,7 +274,12 @@ class DashScene extends Phaser.Scene {
     const container = this.add.container(this.roadCenter, -40);
     const signs = gate.texts.map((text, lane) =>
       this.add
-        .text(this.laneX[lane] - this.roadCenter, 0, text, { fontSize: "34px" })
+        .text(this.laneX[lane] - this.roadCenter, 0, text, {
+          fontFamily: "Arial",
+          fontSize: "36px",
+          color: "#333333",
+          fontStyle: "bold",
+        })
         .setOrigin(0.5)
     );
     container.add([
