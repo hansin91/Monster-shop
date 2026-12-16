@@ -169,7 +169,7 @@ function addAnimalFace(scene, headAdd, palette, outline) {
     headAdd(scene.add.triangle(0, 0, 0, 16, 8, 0, 16, 16, dark)
       .setStrokeStyle(2, outline), 8, -10).angle = 15;
     headAdd(scene.add.ellipse(0, 0, 10, 8, palette.body), 4, 6);
-    addEyes(headAdd, -1);
+    addEyes(scene, headAdd, -1);
     headAdd(scene.add.circle(0, 0, 2, 0x333333), 9, 5);
   }
 
@@ -178,7 +178,7 @@ function addAnimalFace(scene, headAdd, palette, outline) {
       .setStrokeStyle(2, outline), -7, -11).angle = -10;
     headAdd(scene.add.triangle(0, 0, 0, 14, 7, 0, 14, 14, dark)
       .setStrokeStyle(2, outline), 7, -11).angle = 10;
-    addEyes(headAdd, 0);
+    addEyes(scene, headAdd, 0);
     headAdd(scene.add.triangle(0, 0, 0, 6, 3, 0, 6, 6, shadeColor(palette.body, -10)), 8, 2);
     headAdd(scene.add.ellipse(0, 0, 1.5, 4, 0x333333), 3, 8);
     headAdd(scene.add.ellipse(0, 0, 1.5, 4, 0x333333), 6, 8);
@@ -188,7 +188,7 @@ function addAnimalFace(scene, headAdd, palette, outline) {
     headAdd(scene.add.circle(0, 0, 6, dark), -12, 0);
     headAdd(scene.add.circle(0, 0, 6, dark), 12, 0);
     headAdd(scene.add.ellipse(0, 0, 11, 9, palette.body), 2, 5);
-    addEyes(headAdd, -1);
+    addEyes(scene, headAdd, -1);
     headAdd(scene.add.ellipse(0, 0, 1.5, 2.5, 0x333333), 0, 6);
     headAdd(scene.add.ellipse(0, 0, 1.5, 2.5, 0x333333), 4, 6);
   }
@@ -204,7 +204,7 @@ function addAnimalFace(scene, headAdd, palette, outline) {
   }
 }
 
-function addEyes(headAdd, xShift) {
+function addEyes(scene, headAdd, xShift) {
   headAdd(scene.add.ellipse(0, 0, 5, 6, 0xffffff)
     .setStrokeStyle(1.5, 0x333333), -4 + xShift, -2);
   headAdd(scene.add.ellipse(0, 0, 5, 6, 0xffffff)
