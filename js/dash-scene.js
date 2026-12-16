@@ -81,10 +81,10 @@ class DashScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     langButton.on("pointerup", () => this.scene.start("LanguageScene"));
 
-    // Runner (animated walking figure) + shadow
+    // Runner (full-body emoji, feet on the ground line) + shadow
     this.shadow = this.add
       .ellipse(this.laneX[this.lane], this.carY + 34, 60, 16, 0x000000, 0.3);
-    this.runnerY = this.carY - 17;
+    this.runnerY = this.carY + 34;
     const runner = buildRunner(this, this.character, 1);
     runner.container.setPosition(this.laneX[this.lane], this.runnerY);
     this.runner = runner.container;
@@ -175,7 +175,7 @@ class DashScene extends Phaser.Scene {
       this.runnerAnim.setRunning(true);
     }
     const offset = this.jumpOffset();
-    this.runner.y = this.carY + offset;
+    this.runner.y = this.runnerY + offset;
     const air = this.jumpTime === null ? 0 : Math.sin(Math.PI * (this.jumpTime / 500));
     this.shadow.setScale(1 - 0.4 * air).setAlpha(0.3 - 0.15 * air);
   }
