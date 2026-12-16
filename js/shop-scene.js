@@ -12,6 +12,7 @@ class ShopScene extends Phaser.Scene {
     this.levelIndex = 0;
     this.basket = new Map(); // itemId -> count
     this.locked = false;
+    this.lang = this.registry.get("lang") || "en";
   }
 
   create() {
@@ -19,6 +20,13 @@ class ShopScene extends Phaser.Scene {
     const h = this.scale.height;
 
     this.add.rectangle(w / 2, h / 2, w, h, 0xfdf3e0);
+
+    // Language switcher (top-left corner)
+    const langButton = this.add
+      .text(24, 24, "🌐", { fontSize: "34px" })
+      .setOrigin(0.5)
+      .setInteractive({ useHandCursor: true });
+    langButton.on("pointerup", () => this.scene.start("LanguageScene"));
 
     // Monster shopkeeper (top-left)
     this.add.text(70, 70, "👾", { fontSize: "72px" }).setOrigin(0.5);
@@ -122,10 +130,11 @@ class ShopScene extends Phaser.Scene {
 
   startLevel(index) {
     this.level = LEVELS[index];
+    const order = this.level.orders[this.lang];
     this.basket = new Map();
     this.hintText.setText("");
-    this.orderText.setText(this.level.order);
-    this.speak(this.level.order);
+    this.orderText.setText(order);
+    this.speak(order);
     this.renderShelf();
     this.renderBasket();
   }
@@ -153,14 +162,16 @@ class ShopScene extends Phaser.Scene {
         sprite.setData("homeY", y);
         this.shelfItems.push(sprite);
       }
-      this.add
+      const label = this.add
         .text(
           slotX + cols * 20,
           slotY + 92,
-          `${item.label} — ${item.price}🪙`,
+          `${item.labels[this.lang]} — ${item.price}🪙`,
           { fontFamily: "Arial", fontSize: "13px", color: "#555" }
         )
-        .setOrigin(0.5);
+        .setOrigin(0.5)
+        .setInteractive({ useHandCursor: true });
+      label.on("pointerup", () => this.speak(item.labels[this.lang]));
     });
   }
 
@@ -218,7 +229,7 @@ class ShopScene extends Phaser.Scene {
 
     if (this.isCorrect()) {
       this.locked = true;
-      this.speak("Yum! Thank you for the order!");
+      this.speak(THANK_YOU[this.lang]);
       this.celebrate();
       this.time.delayedCall(1800, () => {
         this.locked = false;
@@ -236,13 +247,13 @@ class ShopScene extends Phaser.Scene {
       const keyWords = this.level.solution
         .map((g) => {
           const names = g.ids.map(
-            (id) => this.level.items.find((i) => i.id === id).label
+            (id) => this.level.items.find((i) => i.id === id).labels[this.lang]
           );
-          return `${g.count} ${names.join(" or ")}`;
+          return `${g.count} ${names.join(" / ")}`;
         })
-        .join(" and ");
-      this.hintText.setText(`Listen: ${keyWords}!`);
-      this.speak(this.level.order);
+        .join(", ");
+      this.hintText.setText(`${HINT_PREFIX[this.lang]} ${keyWords}!`);
+      this.speak(this.level.orders[this.lang]);
       this.shakeOrder();
       this.basket = new Map();
       this.renderBasket();
@@ -281,9 +292,10 @@ class ShopScene extends Phaser.Scene {
     }
   }
 
-  speak(text) {
+  speak(text, lang = this.lang) {
     if (!window.speechSynthesis) return;
     const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = SPEECH_LANGS[lang] || "en-US";
     utterance.rate = 0.9;
     utterance.pitch = 1.2;
     window.speechSynthesis.cancel();
