@@ -1,8 +1,9 @@
-// Lemonade Stand — a kid-sized tribute to the Lemonade Tycoon day loop,
-// localized in EN/FR/DE and turned into language + math practice:
-// buy supplies to a spoken shopping list (counting), set a price, serve
-// customers who order in the chosen language (listening), and answer
-// "N x price = ?" quizzes at the till (multiplication). 3 days to win.
+// Lemonade Tycoon — a kid-sized business simulation, localized in EN/FR/DE
+// and turned into language + math practice:
+// buy supplies to a spoken shopping list (counting), set a price against the
+// day's weather, serve customers who order in the chosen language
+// (listening), answer "N x price = ?" at the till (multiplication), upgrade
+// the stand, and progress from the suburbs to the stadium in 5 days.
 
 class LemonadeScene extends Phaser.Scene {
   constructor() {
@@ -15,6 +16,7 @@ class LemonadeScene extends Phaser.Scene {
     this.day = 1;
     this.coins = 20;
     this.earnedToday = 0;
+    this.upgrades = 0;
     this.over = false;
     this.ui = [];
   }
@@ -105,7 +107,10 @@ class LemonadeScene extends Phaser.Scene {
   }
 
   updateHud() {
-    this.dayText.setText(`${this.t(LEMON.day)} ${this.day}`);
+    const location = LOCATIONS.find((l) => this.day <= l.lastDay);
+    this.dayText.setText(
+      `☀️🌧 ${this.t(LEMON.day)} ${this.day} — ${location.names[this.lang]}`
+    );
     this.coinText.setText(`🪙 ${this.coins}`);
   }
 
@@ -113,8 +118,24 @@ class LemonadeScene extends Phaser.Scene {
 
   startDay() {
     this.earnedToday = 0;
+    this.weather = this.pickWeather();
+    this.location = LOCATIONS.find((l) => this.day <= l.lastDay);
+    this.customersTotal = Math.max(
+      2,
+      3 + this.day + this.upgrades + this.weather.bonus + this.location.bonus
+    );
     this.updateHud();
     this.startPrep();
+  }
+
+  pickWeather() {
+    const roll = Math.random();
+    let acc = 0;
+    for (const weather of WEATHERS) {
+      acc += weather.chance;
+      if (roll <= acc) return weather;
+    }
+    return WEATHERS[0];
   }
 
   // ---- Phase: buy supplies ----------------------------------------------
@@ -195,15 +216,14 @@ class LemonadeScene extends Phaser.Scene {
       0
     );
     this.coins -= total;
-    this.spendToday = total;
     this.updateHud();
-    this.speak(RACE.yes[this.lang]);
+    this.speak(LEMON.ok[this.lang]);
     this.startPrice();
   }
 
   retryPrep() {
     const order = this.listString();
-    this.hintText.setText(`${RACE.no[this.lang]} ${order}`);
+    this.hintText.setText(`${this.t(LEMON.retryList)} ${order}`);
     this.speak(`${this.t(LEMON.supplies)} ${order}`);
     this.cart = new Map();
     Object.values(this.cartLabels).forEach((label) => label.setText("x 0"));
@@ -216,27 +236,28 @@ class LemonadeScene extends Phaser.Scene {
     this.clearUI();
     this.price = 2;
 
-    this.taskText.setText(this.t(LEMON.priceTitle));
-    this.speak(this.t(LEMON.priceTitle));
-    this.hintText.setText("");
+    const weatherHint = this.t(LEMON[`priceHint${cap(this.weather.id)}`]);
+    this.taskText.setText(`${this.weather.glyph} ${this.t(LEMON.priceTitle)}`);
+    this.hintText.setText(this.weather.glyph + " " + weatherHint);
+    this.speak(weatherHint);
 
     this.priceLabel = this.addUI(
-      this.add.text(this.scale.width / 2, 300, "🪙 2", {
+      this.add.text(this.scale.width / 2, 320, "🪙 2", {
         fontFamily: "Arial", fontSize: "48px", color: "#b8860b", fontStyle: "bold",
       }).setOrigin(0.5)
     );
     this.button(
-      this.scale.width / 2 - 160, 300,
+      this.scale.width / 2 - 160, 320,
       "−", { width: 70, height: 70 }, 0xe74c3c,
       () => this.setPrice(-1)
     );
     this.button(
-      this.scale.width / 2 + 160, 300,
+      this.scale.width / 2 + 160, 320,
       "+", { width: 70, height: 70 }, 0x2ecc71,
       () => this.setPrice(1)
     );
     this.button(
-      this.scale.width / 2, 470,
+      this.scale.width / 2, 480,
       this.t(LEMON.done), { width: 220, height: 60 }, 0x3498db,
       () => this.finishPrice()
     );
@@ -257,7 +278,6 @@ class LemonadeScene extends Phaser.Scene {
 
   startSell() {
     this.phase = "sell";
-    this.customersTotal = 3 + this.day;
     this.customerIndex = 0;
     this.nextCustomer();
   }
@@ -365,7 +385,7 @@ class LemonadeScene extends Phaser.Scene {
     this.coins += this.answer;
     this.earnedToday += this.answer;
     this.updateHud();
-    this.speak(RACE.yes[this.lang]);
+    this.speak(LEMON.ok[this.lang]);
     this.customerIndex += 1;
     if (this.customerIndex >= this.customersTotal) {
       this.dayEnd();
@@ -384,7 +404,7 @@ class LemonadeScene extends Phaser.Scene {
     this.clearUI();
     this.hintText.setText("");
 
-    if (this.day >= 3) {
+    if (this.day >= TOTAL_DAYS) {
       this.phase = "over";
       this.over = true;
       const text = this.t(LEMON.win);
@@ -399,13 +419,43 @@ class LemonadeScene extends Phaser.Scene {
     });
     this.taskText.setText(summary);
     this.speak(summary);
-    this.button(
-      this.scale.width / 2, 400,
-      this.t(LEMON.nextDay), { width: 260, height: 60 }, 0x3498db,
-      () => {
-        this.day += 1;
-        this.startDay();
-      }
-    );
+
+    const nextDay = () => {
+      this.day += 1;
+      this.startDay();
+    };
+
+    if (this.coins >= UPGRADE_COST) {
+      const upgrade = this.button(
+        this.scale.width / 2, 340,
+        `${this.t(LEMON.upgradeYes)} ${UPGRADE_COST}🪙`,
+        { width: 340, height: 60 }, 0xf39c12,
+        () => {
+          this.coins -= UPGRADE_COST;
+          this.upgrades += 1;
+          this.updateHud();
+          this.taskText.setText(this.t(LEMON.upgraded));
+          this.speak(this.t(LEMON.upgraded));
+          upgrade.rect.destroy();
+          upgrade.text.destroy();
+          skip.text.setText(this.t(LEMON.nextDay));
+        }
+      );
+      const skip = this.button(
+        this.scale.width / 2, 430,
+        this.t(LEMON.upgradeNo), { width: 220, height: 60 }, 0x95a5a6,
+        () => nextDay()
+      );
+    } else {
+      this.button(
+        this.scale.width / 2, 400,
+        this.t(LEMON.nextDay), { width: 260, height: 60 }, 0x3498db,
+        () => nextDay()
+      );
+    }
   }
+}
+
+function cap(text) {
+  return text.charAt(0).toUpperCase() + text.slice(1);
 }
