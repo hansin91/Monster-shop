@@ -3,6 +3,6 @@ new Phaser.Game({
   parent: "game",
   width: 800,
   height: 600,
-  backgroundColor: "#fdf3e0",
-  scene: [LanguageScene, ShopScene],
+  backgroundColor: "#9ecf6b",
+  scene: [LanguageScene, RaceScene],
 });
