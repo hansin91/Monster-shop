@@ -84,7 +84,7 @@ class DashScene extends Phaser.Scene {
     // Runner (animated walking figure) + shadow
     this.shadow = this.add
       .ellipse(this.laneX[this.lane], this.carY + 34, 60, 16, 0x000000, 0.3);
-    this.runnerY = this.carY - 18;
+    this.runnerY = this.carY - 17;
     const runner = buildRunner(this, this.character, 1);
     runner.container.setPosition(this.laneX[this.lane], this.runnerY);
     this.runner = runner.container;
