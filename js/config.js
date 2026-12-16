@@ -33,18 +33,22 @@ const RACE = {
 
 const CHARACTERS = [
   {
+    animal: "fox",
     names: { en: "Fox", fr: "le renard", de: "Fuchs" },
     body: 0xe67e22, accent: 0xfdebd0,
   },
   {
+    animal: "frog",
     names: { en: "Frog", fr: "la grenouille", de: "Frosch" },
     body: 0x27ae60, accent: 0xd5f5e3,
   },
   {
+    animal: "cat",
     names: { en: "Cat", fr: "le chat", de: "Katze" },
     body: 0x9b59b6, accent: 0xf5eef8,
   },
   {
+    animal: "monkey",
     names: { en: "Monkey", fr: "le singe", de: "Affe" },
     body: 0x8d6e63, accent: 0xefebe9,
   },
