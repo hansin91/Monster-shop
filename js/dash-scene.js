@@ -173,11 +173,36 @@ class DashScene extends Phaser.Scene {
     if (this.jumpTime >= 500) {
       this.jumpTime = null;
       this.runnerAnim.setRunning(true);
+      this.spawnDust();
     }
     const offset = this.jumpOffset();
     this.runner.y = this.runnerY + offset;
     const air = this.jumpTime === null ? 0 : Math.sin(Math.PI * (this.jumpTime / 500));
     this.shadow.setScale(1 - 0.4 * air).setAlpha(0.3 - 0.15 * air);
+  }
+
+  spawnDust() {
+    if (this.over) return;
+    const groundY = this.carY + 34;
+    for (let i = 0; i < 6; i++) {
+      const puff = this.add.ellipse(
+        this.runner.x + Phaser.Math.Between(-18, 18),
+        groundY + Phaser.Math.Between(-4, 2),
+        Phaser.Math.Between(10, 18),
+        Phaser.Math.Between(6, 10),
+        0xf4f4f4,
+        0.7
+      );
+      this.tweens.add({
+        targets: puff,
+        x: puff.x + Phaser.Math.Between(-30, 30),
+        y: puff.y + Phaser.Math.Between(-12, -2),
+        scale: { from: 0.4, to: 1.3 },
+        alpha: { from: 0.7, to: 0 },
+        duration: Phaser.Math.Between(280, 420),
+        onComplete: () => puff.destroy(),
+      });
+    }
   }
 
   // ---- Obstacles ---------------------------------------------------------
