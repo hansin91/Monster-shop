@@ -36,7 +36,7 @@ class CharacterScene extends Phaser.Scene {
       zone.on("pointerup", () => {
         this.registry.set("character", character);
         this.speak(character.names[this.lang()]);
-        this.time.delayedCall(400, () => this.scene.start("DashScene"));
+        this.time.delayedCall(400, () => this.scene.start("MenuScene"));
       });
 
       this.add
