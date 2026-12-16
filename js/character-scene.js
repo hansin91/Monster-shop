@@ -12,14 +12,14 @@ class CharacterScene extends Phaser.Scene {
     this.add.rectangle(w / 2, 300, w, 600, 0xfdf3e0);
 
     this.add
-      .text(w / 2, 100, RACE.pick[this.lang()], {
+      .text(w / 2, 100, LEMON.shopkeeper[this.lang()], {
         fontFamily: "Arial",
         fontSize: "28px",
         color: "#333",
         fontStyle: "bold",
       })
       .setOrigin(0.5);
-    this.speak(RACE.pick[this.lang()]);
+    this.speak(LEMON.shopkeeper[this.lang()]);
 
     CHARACTERS.forEach((character, i) => {
       const x = 160 + (i % 2) * 480;
@@ -36,7 +36,7 @@ class CharacterScene extends Phaser.Scene {
       zone.on("pointerup", () => {
         this.registry.set("character", character);
         this.speak(character.names[this.lang()]);
-        this.time.delayedCall(400, () => this.scene.start("MenuScene"));
+        this.time.delayedCall(400, () => this.scene.start("LemonadeScene"));
       });
 
       this.add
