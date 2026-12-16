@@ -137,23 +137,30 @@ class ShopScene extends Phaser.Scene {
     this.shelfItems = [];
     const perRow = 2;
     this.level.items.forEach((item, i) => {
-      const x = this.shelfOrigin.x + (i % perRow) * 110;
-      const y = this.shelfOrigin.y + Math.floor(i / perRow) * 110;
-      const sprite = this.add
-        .text(x, y, item.glyph, { fontSize: "56px" })
-        .setOrigin(0.5)
-        .setInteractive({ draggable: true });
-      sprite.setData("itemId", item.id);
-      sprite.setData("homeX", x);
-      sprite.setData("homeY", y);
+      const slotX = this.shelfOrigin.x + (i % perRow) * 170;
+      const slotY = this.shelfOrigin.y + Math.floor(i / perRow) * 150;
+      const stock = item.stock ?? 3;
+      const cols = 3;
+      for (let s = 0; s < stock; s++) {
+        const x = slotX + (s % cols) * 40;
+        const y = slotY + Math.floor(s / cols) * 44;
+        const sprite = this.add
+          .text(x, y, item.glyph, { fontSize: "44px" })
+          .setOrigin(0.5)
+          .setInteractive({ draggable: true });
+        sprite.setData("itemId", item.id);
+        sprite.setData("homeX", x);
+        sprite.setData("homeY", y);
+        this.shelfItems.push(sprite);
+      }
       this.add
-        .text(x, y + 40, `${item.label} — ${item.price}🪙`, {
-          fontFamily: "Arial",
-          fontSize: "13px",
-          color: "#555",
-        })
+        .text(
+          slotX + cols * 20,
+          slotY + 92,
+          `${item.label} — ${item.price}🪙`,
+          { fontFamily: "Arial", fontSize: "13px", color: "#555" }
+        )
         .setOrigin(0.5);
-      this.shelfItems.push(sprite);
     });
   }
 
