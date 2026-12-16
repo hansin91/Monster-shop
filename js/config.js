@@ -32,10 +32,22 @@ const RACE = {
 };
 
 const CHARACTERS = [
-  { glyph: "🦊", names: { en: "Fox", fr: "le renard", de: "Fuchs" } },
-  { glyph: "🐸", names: { en: "Frog", fr: "la grenouille", de: "Frosch" } },
-  { glyph: "🐱", names: { en: "Cat", fr: "le chat", de: "Katze" } },
-  { glyph: "🐵", names: { en: "Monkey", fr: "le singe", de: "Affe" } },
+  {
+    names: { en: "Fox", fr: "le renard", de: "Fuchs" },
+    body: 0xe67e22, accent: 0xfdebd0,
+  },
+  {
+    names: { en: "Frog", fr: "la grenouille", de: "Frosch" },
+    body: 0x27ae60, accent: 0xd5f5e3,
+  },
+  {
+    names: { en: "Cat", fr: "le chat", de: "Katze" },
+    body: 0x9b59b6, accent: 0xf5eef8,
+  },
+  {
+    names: { en: "Monkey", fr: "le singe", de: "Affe" },
+    body: 0x8d6e63, accent: 0xefebe9,
+  },
 ];
 
 const RACE_WORDS = [
