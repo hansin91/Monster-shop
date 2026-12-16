@@ -9,14 +9,15 @@ no build step**.
 
 ## Run it
 
-Open `index.html` in a browser, or serve the folder (needed by some browsers
-for ES-module setups; plain scripts here work from `file://` too):
-
 ```bash
-npx serve .
+npm start
 ```
 
-Then open the printed URL (e.g. http://localhost:3000).
+Then open http://localhost:8080.
+
+Alternatively, open `index.html` directly in a browser (plain scripts here
+work from `file://` too), or serve the folder any other way — the game is
+fully static.
 
 ## How to play
 
