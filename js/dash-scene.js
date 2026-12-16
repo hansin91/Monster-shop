@@ -11,7 +11,7 @@ class DashScene extends Phaser.Scene {
 
   init() {
     this.lang = this.registry.get("lang") || "en";
-    this.character = this.registry.get("character") || "🦊";
+    this.character = this.registry.get("character") || CHARACTERS[0];
     this.target = 10;
     this.playerProgress = 0;
     this.monsterProgress = 0;
@@ -50,7 +50,7 @@ class DashScene extends Phaser.Scene {
 
     // HUD: progress bars
     this.playerHud = this.add
-      .text(20, 14, `${this.character} You`, {
+      .text(20, 14, `${this.character.names[this.lang]} — You`, {
         fontFamily: "Arial", fontSize: "18px", color: "#fff", fontStyle: "bold",
       });
     this.add.rectangle(20, 44, 304, 20, 0x000000, 0.35).setOrigin(0, 0.5);
@@ -81,19 +81,14 @@ class DashScene extends Phaser.Scene {
       .setInteractive({ useHandCursor: true });
     langButton.on("pointerup", () => this.scene.start("LanguageScene"));
 
-    // Runner + shadow
+    // Runner (animated walking figure) + shadow
     this.shadow = this.add
       .ellipse(this.laneX[this.lane], this.carY + 34, 60, 16, 0x000000, 0.3);
-    this.runner = this.add
-      .text(this.laneX[this.lane], this.carY, this.character, { fontSize: "60px" })
-      .setOrigin(0.5);
-    this.tweens.add({
-      targets: this.runner,
-      angle: { from: -4, to: 4 },
-      duration: 220,
-      yoyo: true,
-      repeat: -1,
-    });
+    this.runnerY = this.carY - 18;
+    const runner = buildRunner(this, this.character, 1);
+    runner.container.setPosition(this.laneX[this.lane], this.runnerY);
+    this.runner = runner.container;
+    this.runnerAnim = runner;
 
     // Touch zones: left third = lane left, right third = lane right, middle = jump
     this.touchHint = this.add
@@ -164,6 +159,7 @@ class DashScene extends Phaser.Scene {
   startJump() {
     if (this.jumpTime !== null || this.over) return;
     this.jumpTime = 0;
+    this.runnerAnim.setRunning(false);
   }
 
   jumpOffset() {
@@ -176,6 +172,7 @@ class DashScene extends Phaser.Scene {
     this.jumpTime += delta;
     if (this.jumpTime >= 500) {
       this.jumpTime = null;
+      this.runnerAnim.setRunning(true);
     }
     const offset = this.jumpOffset();
     this.runner.y = this.carY + offset;

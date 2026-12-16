@@ -1,5 +1,6 @@
-// Character select — Pepsiman-style runner picker. Speaks the character's
-// name in the chosen language, then starts the run.
+// Character select — animated runner previews (not emoji heads). Each
+// character is a small walking figure in its own colors; its name is spoken
+// in the chosen language before the run starts.
 
 class CharacterScene extends Phaser.Scene {
   constructor() {
@@ -11,7 +12,7 @@ class CharacterScene extends Phaser.Scene {
     this.add.rectangle(w / 2, 300, w, 600, 0xfdf3e0);
 
     this.add
-      .text(w / 2, 120, RACE.pick[this.lang()], {
+      .text(w / 2, 100, RACE.pick[this.lang()], {
         fontFamily: "Arial",
         fontSize: "28px",
         color: "#333",
@@ -22,20 +23,24 @@ class CharacterScene extends Phaser.Scene {
 
     CHARACTERS.forEach((character, i) => {
       const x = 160 + (i % 2) * 480;
-      const y = 250 + Math.floor(i / 2) * 200;
-      const button = this.add
-        .text(x, y, character.glyph, { fontSize: "72px" })
-        .setOrigin(0.5)
+      const y = 240 + Math.floor(i / 2) * 200;
+
+      const runner = buildRunner(this, character, 1.2);
+      runner.container.setPosition(x, y + 10);
+
+      const zone = this.add
+        .rectangle(x, y + 10, 170, 150, 0xffffff, 0.001)
         .setInteractive({ useHandCursor: true });
-      button.on("pointerover", () => button.setScale(1.15));
-      button.on("pointerout", () => button.setScale(1));
-      button.on("pointerup", () => {
-        this.registry.set("character", character.glyph);
+      zone.on("pointerover", () => runner.container.setScale(1.35));
+      zone.on("pointerout", () => runner.container.setScale(1.2));
+      zone.on("pointerup", () => {
+        this.registry.set("character", character);
         this.speak(character.names[this.lang()]);
         this.time.delayedCall(400, () => this.scene.start("DashScene"));
       });
+
       this.add
-        .text(x, y + 62, character.names[this.lang()], {
+        .text(x, y + 100, character.names[this.lang()], {
           fontFamily: "Arial",
           fontSize: "22px",
           color: "#555",
