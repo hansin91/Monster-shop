@@ -23,8 +23,9 @@ fully static.
 ## How to play
 
 1. Pick a language: English 🇬🇧 / Français 🇫🇷 / Deutsch 🇩🇪 (🌐 switches later).
-2. Pick your runner: Fox / Frog / Cat / Monkey — animated walking figures,
-   each in its own colors (name spoken aloud).
+2. Pick your runner: 🐕 Dog / 🐈 Cat / 🐒 Monkey / 🐇 Rabbit — full-body
+   characters with a bobbing run and squash-and-stretch jumps (name spoken
+   aloud).
 3. The character runs automatically. Controls:
    - **← / →** or tap the left/right third of the screen → switch lane
    - **↑ / Space** or tap the middle of the screen → jump
