@@ -1,39 +1,55 @@
-# Play Labs 🔢🪙🔤➕
+# Soda Dash
 
-A **PhET-inspired set of free-play learning labs** for children (ages ~5–7),
-playable in **English, French, or German** — with a globe button that
-switches language instantly, even mid-activity. Four labs, no scores to
-lose, no economy: pure exploration with immediate visual feedback.
+An original endless-runner homage to classic "delivery guy" runners: a pixel-art
+runner dashes down a city street at dusk, dodging obstacles and grabbing soda cans.
+All sprites, sounds and environments are hand-crafted originals — no third-party
+or trademarked assets.
 
-Built with [Phaser 3](https://phaser.io) loaded from a CDN — **no install,
-no build step**.
+## Play
 
-## The labs
-
-| Lab | What the child does | Inspired by |
-|-----|--------------------|-------------|
-| 🔢 **Counting** | Tap scattered objects; each one hops into a parade line while the count is spoken and shown as numeral + word | *Number Play*-style quantity exploration |
-| 🪙 **Money** | Build a target amount by dropping 1/2/5 coins into a jar; overshooting gently resets the visible pile | *Unit Rates*-style money sense |
-| 🔤 **Words** | Match a big picture to its word in the chosen language; tap the picture anytime to hear the word again | PhET-style instant language switching |
-| ➕ **Adding** | Two emoji groups slide together and count themselves when the right sum is picked — "3 + 2" becomes one visible pile of 5 | *Make the invisible visible* |
-
-## Run it
+No build step. Open `index.html` in any modern browser, or serve the folder:
 
 ```bash
-npm start
+npx serve .        # or: python3 -m http.server 8000
 ```
 
-Then open http://localhost:8080.
+## Controls
 
-## Design notes
+| Action       | Keys                    |
+|--------------|-------------------------|
+| Switch lane  | ← / → (or A / D)        |
+| Jump         | ↑ / SPACE (or W)        |
+| Slide        | ↓ (or S) — also fast-falls mid-air |
+| Mute         | M                       |
+| Start/retry  | SPACE / Enter / click   |
 
-- **Free exploration first**: every lab starts immediately, no instructions
-  to read — feedback comes from tapping.
-- **Concrete before abstract**: numbers, coins, words and sums are always
-  shown as tappable objects, not just symbols.
-- **Implicit scaffolding**: wrong answers wobble or reset visibly; right
-  answers celebrate and advance. Nothing is told in text.
-- **Instant EN ⇄ FR ⇄ DE switching** from the 🌐 globe in every lab; all
-  labels, prompts and spoken words re-render in the new language.
-- **Kid-safe**: no accounts, no ads, no external requests beyond the Phaser
-  CDN; speech is generated locally by the browser's speech synthesis.
+On touch devices, on-screen buttons appear automatically.
+
+## Gameplay
+
+- 3 pseudo-depth lanes; obstacles spawn in one or two lanes at once.
+- **Crates & cones**: jump them. **Barriers**: slide under. **Trucks**: dodge — too tall to jump.
+- Speed ramps from 1.0x to ~2.5x as distance grows.
+- Soda cans are worth +50 each, some float in jump arcs.
+- 3 hearts; a hit triggers a stumble animation with brief invulnerability.
+- Best score persists via `localStorage`.
+
+## Structure
+
+```
+index.html        page shell + touch controls
+css/style.css     layout, scaling, mobile controls
+js/sprites.js     pixel-art sprite definitions + offscreen pre-rendering
+js/world.js       parallax dusk-city environment (sky, skylines, storefronts, road)
+js/audio.js       procedural WebAudio sound effects (no audio files)
+js/game.js        game loop, physics, spawning, collisions, HUD, states
+```
+
+## Notes
+
+- The runner sprite is a 16×22 pixel grid with a 4-frame run cycle, plus jump,
+  slide, and stumble poses; obstacles and props are defined the same way and
+  pre-rendered to offscreen canvases at 3× scale.
+- The environment is fully procedural: gradient dusk sky, two parallax skylines
+  with lit windows, a storefront strip with awnings and signs, sidewalk cracks,
+  and a dashed road — all scrolling at different rates.

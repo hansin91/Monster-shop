@@ -1,23 +1,25 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Play Labs — Language + Math for Kids</title>
-  <link rel="stylesheet" href="css/style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/phaser@3.80.1/dist/phaser.min.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+  <title>Soda Dash — Endless Runner</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="game"></div>
-  <script src="js/config.js"></script>
-  <script src="js/helpers.js"></script>
-  <script src="js/language-scene.js"></script>
-  <script src="js/character-scene.js"></script>
-  <script src="js/hub-scene.js"></script>
-  <script src="js/counting-lab.js"></script>
-  <script src="js/money-lab.js"></script>
-  <script src="js/words-lab.js"></script>
-  <script src="js/adding-lab.js"></script>
-  <script src="js/main.js"></script>
+  <div id="game-wrap">
+    <canvas id="game" width="960" height="540"></canvas>
+    <div id="touch-controls">
+      <button data-key="left"  aria-label="Move left">◀</button>
+      <button data-key="slide" aria-label="Slide">▼</button>
+      <button data-key="jump"  aria-label="Jump">▲</button>
+      <button data-key="right" aria-label="Move right">▶</button>
+    </div>
+  </div>
+
+  <script src="js/sprites.js"></script>
+  <script src="js/audio.js"></script>
+  <script src="js/world.js"></script>
+  <script src="js/game.js"></script>
 </body>
 </html>
