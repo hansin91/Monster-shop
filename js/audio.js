@@ -1,6 +1,7 @@
 /* ============================================================
-   Soda Dash — audio.js
-   Procedural sound effects via WebAudio. No audio files needed.
+   Soda Dash GP — audio.js
+   Procedural WebAudio: one-shot effects plus a continuous
+   engine hum whose pitch follows the car's speed.
    ============================================================ */
 
 const Sfx = (() => {
@@ -48,14 +49,41 @@ const Sfx = (() => {
 
   return {
     unlock: ensure,
-    jump:    () => tone(300, 0.18, 'square', 0.12, 620),
-    land:    () => noise(0.08, 0.10),
-    slide:   () => noise(0.22, 0.12),
-    pickup:  () => { tone(880, 0.07, 'square', 0.10); setTimeout(() => tone(1320, 0.10, 'square', 0.10), 70); },
-    hit:     () => { noise(0.25, 0.28); tone(160, 0.3, 'sawtooth', 0.18, 60); },
-    gameover:() => { tone(392, 0.18, 'square', 0.12); setTimeout(() => tone(311, 0.18, 'square', 0.12), 180); setTimeout(() => tone(233, 0.35, 'square', 0.12), 360); },
     start:   () => { tone(523, 0.1, 'square', 0.12); setTimeout(() => tone(659, 0.1, 'square', 0.12), 100); setTimeout(() => tone(784, 0.16, 'square', 0.12), 200); },
+    pickup:  () => { tone(880, 0.07, 'square', 0.10); setTimeout(() => tone(1320, 0.10, 'square', 0.10), 70); },
+    checkpoint: () => { tone(660, 0.12, 'square', 0.14); setTimeout(() => tone(990, 0.2, 'square', 0.14), 130); },
+    crash:   () => { noise(0.3, 0.3); tone(140, 0.35, 'sawtooth', 0.2, 55); },
+    bump:    () => noise(0.09, 0.14),
+    gameover:() => { tone(392, 0.18, 'square', 0.12); setTimeout(() => tone(311, 0.18, 'square', 0.12), 180); setTimeout(() => tone(233, 0.35, 'square', 0.12), 360); },
     toggleMute() { muted = !muted; return muted; },
     get muted() { return muted; },
+  };
+})();
+
+/* Continuous engine hum, pitch and volume follow speed. */
+const Engine = (() => {
+  let osc = null;
+  let gain = null;
+
+  return {
+    start() {
+      const ac = Sfx.unlock();
+      if (!ac || osc) return;
+      osc = ac.createOscillator();
+      gain = ac.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 50;
+      gain.gain.value = 0.0;
+      osc.connect(gain).connect(ac.destination);
+      osc.start();
+    },
+    setPitch(percent) {
+      if (!osc) return;
+      osc.frequency.value = 45 + percent * 150;
+      gain.gain.value = Sfx.muted ? 0 : 0.015 + percent * 0.045;
+    },
+    stop() {
+      if (osc) { try { osc.stop(); } catch (e) { /* already stopped */ } osc = null; gain = null; }
+    },
   };
 })();

@@ -1,401 +1,253 @@
 /* ============================================================
-   Soda Dash — game.js
-   VERTICAL endless runner: the runner dashes UP the screen.
-   Three lanes across the road; obstacles and soda cans come
-   down from the horizon; jump / slide / lane-switch to survive.
+   Soda Dash GP — game.js
+   Pseudo-3D arcade racing: accelerate down a curving, hilly
+   highway, dodge traffic, beat the checkpoint clock.
    ============================================================ */
 
-const SCALE = 3;
-const LANES = 3;
-
-const GRAVITY_RISE = 0.40;     // gentle ascent
-const GRAVITY_APEX = 0.20;     // hang zone near the top of the arc
-const GRAVITY_FALL = 0.52;     // soft but slightly firmer descent
-const APEX_WINDOW = 2.4;       // |vy| below this counts as "apex"
-const JUMP_V = -10.4;
-const FAST_FALL_V = 7;         // slide-input fast-fall, tuned for the floatier arc
-const SLIDE_TIME = 42;         // frames
-const INVULN_TIME = 80;        // frames after a hit
-const BASE_SPEED = 5.2;
-const MAX_SPEED = 13;
-
-buildSprites(SCALE);
+buildSprites();
 
 const canvas = document.getElementById('game');
 const ctx = canvas.getContext('2d');
 const world = new World(canvas);
 
-const PLAYER_Y = Math.round(canvas.height * 0.70);   // runner's feet baseline
-const SPRITE_W = 16 * SCALE;
-const SPRITE_H = 22 * SCALE;
+Road.build();
+
+const MAX_SPEED = 12000;          // world units / second
+const ACCEL = MAX_SPEED / 5;
+const BRAKING = -MAX_SPEED;
+const DECEL = -MAX_SPEED / 5;
+const OFFROAD_DECEL = -MAX_SPEED / 2;
+const OFFROAD_LIMIT = MAX_SPEED / 4;
+const CENTRIFUGAL = 0.3;
+const START_TIME = 70;
+const CHECKPOINT_BONUS = 25;
 
 const Game = {
-  state: 'title',              // title | playing | gameover
-  speed: BASE_SPEED,
+  state: 'title',               // title | playing | gameover
+  position: 0,
+  playerX: 0,
+  speed: 0,
+  time: START_TIME,
+  score: 0,
   distance: 0,
-  cans: 0,
-  lives: 3,
   frame: 0,
   shake: 0,
-  obstacles: [],
-  pickups: [],
+  msg: null,
+  msgTimer: 0,
+  cars: [],
   particles: [],
-  scorePops: [],
-  spawnCooldown: 60,
-  canCooldown: 40,
-
-  player: {
-    lane: 1,                   // 0 left, 1 center, 2 right
-    laneOffset: 1,             // smooth interpolation
-    y: 0,                      // relative to ground (0 = grounded, negative = airborne)
-    vy: 0,
-    sliding: 0,
-    stumbling: 0,
-    invuln: 0,
-    animFrame: 0,
-  },
+  lastSegmentIndex: 0,
 
   reset() {
-    this.speed = BASE_SPEED;
+    this.position = 0;
+    this.playerX = 0;
+    this.speed = 0;
+    this.time = START_TIME;
+    this.score = 0;
     this.distance = 0;
-    this.cans = 0;
-    this.lives = 3;
     this.frame = 0;
     this.shake = 0;
-    this.obstacles = [];
-    this.pickups = [];
+    this.msg = null;
+    this.msgTimer = 0;
     this.particles = [];
-    this.scorePops = [];
-    this.spawnCooldown = 60;
-    this.canCooldown = 40;
-    Object.assign(this.player, {
-      lane: 1, laneOffset: 1, y: 0, vy: 0,
-      sliding: 0, stumbling: 0, invuln: 0, animFrame: 0,
-    });
-    world.reset();
+    this.lastSegmentIndex = 0;
+    world.offset = 0;
+    world.hillShift = 0;
+    this.spawnTraffic();
   },
 
   start() {
     this.reset();
     this.state = 'playing';
+    Sfx.unlock();
+    Engine.start();
     Sfx.start();
   },
 
-  score() { return Math.floor(this.distance) + this.cans * 50; },
+  gameOver() {
+    this.state = 'gameover';
+    Engine.stop();
+    Sfx.gameover();
+    const best = Number(localStorage.getItem('sodadash_best') || 0);
+    if (this.score > best) localStorage.setItem('sodadash_best', this.score);
+  },
+};
+
+/* ---------------- Traffic ---------------- */
+
+Game.spawnTraffic = function () {
+  this.cars = [];
+  const sources = ['trafficBlue', 'trafficYellow', 'trafficGreen'];
+  const lanes = [-0.66, 0, 0.66];
+  for (let i = 0; i < 24; i++) {
+    this.cars.push({
+      source: sources[i % sources.length],
+      offset: lanes[i % 3] + (Math.random() - 0.5) * 0.1,
+      z: Math.floor(Math.random() * Road.segmentCount) * Road.SEG_LEN,
+      speed: MAX_SPEED * (0.3 + Math.random() * 0.25),
+    });
+  }
 };
 
 /* ---------------- Input ---------------- */
 
 const keys = {};
+const KEYMAP = {
+  ArrowLeft: 'left', KeyA: 'left',
+  ArrowRight: 'right', KeyD: 'right',
+  ArrowUp: 'gas', KeyW: 'gas',
+  ArrowDown: 'brake', KeyS: 'brake',
+};
+
 window.addEventListener('keydown', (e) => {
   if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space'].includes(e.code)) e.preventDefault();
-  if (keys[e.code]) return;
-  keys[e.code] = true;
-  handleAction(e.code);
+  if (keys[KEYMAP[e.code]]) return;
+  keys[KEYMAP[e.code]] = true;
+  if (Game.state !== 'playing' && (e.code === 'Space' || e.code === 'Enter')) Game.start();
+  if (e.code === 'KeyM') Sfx.toggleMute();
 });
-window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+window.addEventListener('keyup', (e) => { keys[KEYMAP[e.code]] = false; });
 
-function handleAction(code) {
-  if (Game.state === 'title' || Game.state === 'gameover') {
-    if (code === 'Space' || code === 'Enter' || code === 'ArrowUp') Game.start();
-    return;
-  }
-  const p = Game.player;
-  switch (code) {
-    case 'ArrowLeft': case 'KeyA': if (p.lane > 0) p.lane--; break;
-    case 'ArrowRight': case 'KeyD': if (p.lane < LANES - 1) p.lane++; break;
-    case 'ArrowUp': case 'Space': case 'KeyW': tryJump(); break;
-    case 'ArrowDown': case 'KeyS': trySlide(); break;
-    case 'KeyM': Sfx.toggleMute(); break;
-  }
-}
-
-function tryJump() {
-  const p = Game.player;
-  if (p.y === 0 && p.sliding <= 0 && p.stumbling <= 0) {
-    p.vy = JUMP_V;
-    Sfx.jump();
-    spawnDust(6);
-  }
-}
-
-function trySlide() {
-  const p = Game.player;
-  if (p.y < 0) { p.vy = Math.max(p.vy, FAST_FALL_V); return; }  // airborne: slam down into slide
-  if (p.sliding <= 0 && p.stumbling <= 0) {
-    p.sliding = SLIDE_TIME;
-    Sfx.slide();
-    spawnDust(4);
-  }
-}
-
-/* Touch controls */
 document.querySelectorAll('#touch-controls button').forEach((btn) => {
-  const map = { left: 'ArrowLeft', right: 'ArrowRight', jump: 'ArrowUp', slide: 'ArrowDown' };
+  const map = { left: 'left', right: 'right', gas: 'gas', brake: 'brake' };
+  const k = map[btn.dataset.key];
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
-    handleAction(map[btn.dataset.key]);
+    if (Game.state !== 'playing') { Game.start(); return; }
+    keys[k] = true;
   });
+  btn.addEventListener('pointerup', () => { keys[k] = false; });
+  btn.addEventListener('pointerleave', () => { keys[k] = false; });
 });
 canvas.addEventListener('pointerdown', () => {
   if (Game.state !== 'playing') Game.start();
 });
 
-/* ---------------- Spawning ---------------- */
-
-function spawnStuff() {
-  const g = Game;
-  if (--g.spawnCooldown <= 0) {
-    g.spawnCooldown = Math.max(28, 70 - g.speed * 3);
-    spawnObstacleGroup();
-  }
-  if (--g.canCooldown <= 0) {
-    g.canCooldown = 30 + Math.floor(Math.random() * 50);
-    spawnCanTrail();
-  }
-}
-
-function spawnObstacleGroup() {
-  const g = Game;
-  const types = ['crate', 'cone', 'barrier', 'truck'];
-  const weights = [30, 25, 20, 15];   // trucks rarer, harder
-  const type = weightedPick(types, weights);
-  const lane = Math.floor(Math.random() * LANES);
-
-  g.obstacles.push(makeObstacle(type, lane));
-
-  // Occasionally pair with an obstacle in another lane so lane choice matters
-  if (Math.random() < 0.3) {
-    const other = (lane + 1 + Math.floor(Math.random() * (LANES - 1))) % LANES;
-    const t2 = weightedPick(['crate', 'cone', 'barrier'], [40, 35, 25]);
-    g.obstacles.push(makeObstacle(t2, other));
-  }
-}
-
-function weightedPick(items, weights) {
-  let sum = weights.reduce((a, b) => a + b, 0);
-  let r = Math.random() * sum;
-  for (let i = 0; i < items.length; i++) {
-    r -= weights[i];
-    if (r <= 0) return items[i];
-  }
-  return items[0];
-}
-
-const OBSTACLE_SPECS = {
-  crate:   { w: 16 * SCALE, h: 16 * SCALE, hitboxTop: 4,  jumpable: true,  slideable: false },
-  cone:    { w: 16 * SCALE, h: 16 * SCALE, hitboxTop: 10, jumpable: true,  slideable: false },
-  barrier: { w: 16 * SCALE, h: 16 * SCALE, hitboxH: 8 * SCALE, jumpable: false, slideable: true },
-  truck:   { w: 28 * SCALE, h: 30 * SCALE, hitboxTop: 0,  jumpable: false, slideable: false },
-};
-
-function makeObstacle(type, lane) {
-  const spec = OBSTACLE_SPECS[type];
-  return {
-    type, lane, spec,
-    x: world.laneX(lane) - spec.w / 2,
-    y: world.horizon - spec.h - 10,     // emerges at the horizon
-    passed: false,
-  };
-}
-
-function spawnCanTrail() {
-  const lane = Math.floor(Math.random() * LANES);
-  const n = 3 + Math.floor(Math.random() * 4);
-  const zig = Math.random() < 0.3 && n >= 4;   // trail drifts into a neighbor lane
-  const l2 = Math.max(0, Math.min(LANES - 1, lane + (Math.random() < 0.5 ? -1 : 1)));
-  for (let i = 0; i < n; i++) {
-    Game.pickups.push({
-      lane: zig && i >= n / 2 ? l2 : lane,
-      y: world.horizon - 30 - i * 46,
-      sway: Math.random() * Math.PI * 2,
-    });
-  }
-}
-
-/* ---------------- Particles & popups ---------------- */
-
-function spawnDust(n) {
-  const g = Game;
-  const cx = world.laneX(g.player.laneOffset);
-  for (let i = 0; i < n; i++) {
-    g.particles.push({
-      x: cx - 8 + Math.random() * 32,
-      y: PLAYER_Y - 6,
-      vx: (Math.random() - 0.5) * 2.5,
-      vy: Math.random() * 1.4,
-      life: 18 + Math.random() * 14,
-      size: 2 + Math.random() * 3,
-      color: 'rgba(220, 214, 200, 0.7)',
-    });
-  }
-}
-
-function spawnScorePop(x, y, text) {
-  Game.scorePops.push({ x, y, text, life: 40 });
-}
-
-/* ---------------- Geometry helpers ---------------- */
-
-function playerCenterX() {
-  return world.laneX(Game.player.laneOffset);
-}
-
-function playerRect(p) {
-  const cx = playerCenterX();
-  if (p.sliding > 0) {
-    // Low profile: a barrier's beam bottom passes 1-2px above this band
-    return { x: cx - SPRITE_W / 2, y: PLAYER_Y - 22, w: SPRITE_W, h: 22 };
-  }
-  return { x: cx - 18, y: PLAYER_Y - SPRITE_H + p.y, w: 36, h: SPRITE_H };
-}
-
-function obstacleRect(o) {
-  const spec = o.spec;
-  // Barriers are hit only on their beam; the space beneath is open for slides
-  const h = spec.hitboxH || spec.h;
-  return { x: o.x, y: o.y + (spec.hitboxTop || 0), w: spec.w, h };
-}
-
-function aabb(a, b) {
-  return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
-}
-
 /* ---------------- Update ---------------- */
 
-function update() {
+function update(dt) {
   const g = Game;
   g.frame++;
 
   if (g.state !== 'playing') return;
 
-  g.speed = Math.min(MAX_SPEED, BASE_SPEED + g.distance / 900);
-  g.distance += g.speed / 10;
-  world.update(g.speed);
-  spawnStuff();
+  const playerSeg = Road.findSegment(g.position + Road.playerZ());
+  const speedPercent = g.speed / MAX_SPEED;
+  const dx = dt * 2 * speedPercent;
 
-  const p = g.player;
+  if (keys.left) g.playerX -= dx;
+  if (keys.right) g.playerX += dx;
+  g.playerX -= dx * speedPercent * playerSeg.curve * CENTRIFUGAL;
 
-  // Lane interpolation (horizontal)
-  p.laneOffset += (p.lane - p.laneOffset) * 0.18;
-  if (Math.abs(p.lane - p.laneOffset) < 0.01) p.laneOffset = p.lane;
+  if (keys.gas) g.speed += ACCEL * dt;
+  else if (keys.brake) g.speed += BRAKING * dt;
+  else g.speed += DECEL * dt;
 
-  // Vertical physics (jump) — asymmetric gravity for a floaty arc
-  if (p.y < 0 || p.vy < 0) {
-    let grav;
-    if (p.vy < 0) {
-      grav = Math.abs(p.vy) < APEX_WINDOW ? GRAVITY_APEX : GRAVITY_RISE;
-    } else {
-      grav = p.vy < APEX_WINDOW ? GRAVITY_APEX : GRAVITY_FALL;
-    }
-    p.vy += grav;
-    p.y += p.vy;
-    if (p.y >= 0) {
-      p.y = 0;
-      p.vy = 0;
-      Sfx.land();
-      spawnDust(5);
-    }
+  // Off-road: heavy slowdown, bumps, dust
+  if ((g.playerX < -1 || g.playerX > 1) && g.speed > OFFROAD_LIMIT) {
+    g.speed += OFFROAD_DECEL * dt;
+    if (g.frame % 6 === 0) { Sfx.bump(); spawnDust(); }
+    g.shake = Math.max(g.shake, 3);
   }
-  if (p.sliding > 0) {
-    p.sliding--;
-    if (p.sliding === 0 || p.y < 0) p.sliding = 0;
-  }
-  if (p.stumbling > 0) p.stumbling--;
-  if (p.invuln > 0) p.invuln--;
 
-  p.animFrame += g.speed * 0.045;
+  g.playerX = Math.max(-2.2, Math.min(2.2, g.playerX));
+  g.speed = Math.max(0, Math.min(MAX_SPEED, g.speed));
 
-  // Obstacles descend from the horizon
-  for (const o of g.obstacles) {
-    o.y += g.speed;
-    if (!o.passed && o.y > PLAYER_Y) o.passed = true;
-  }
-  g.obstacles = g.obstacles.filter((o) => o.y < canvas.height + 60);
+  const prevIndex = Road.findSegment(g.position + Road.playerZ()).index;
+  g.position = (g.position + g.speed * dt) % Road.trackLength;
+  g.distance += g.speed * dt;
+  const currIndex = Road.findSegment(g.position + Road.playerZ()).index;
 
-  // Pickups descend too
-  for (const c of g.pickups) {
-    c.y += g.speed;
-    c.sway += 0.12;
-  }
-  g.pickups = g.pickups.filter((c) => c.y < canvas.height + 60);
-
-  // Collisions
-  if (p.invuln <= 0 && p.stumbling <= 0) {
-    const pr = playerRect(p);
-    for (const o of g.obstacles) {
-      if (Math.abs(o.lane - p.laneOffset) < 0.5) {
-        // A timed slide ducks under a barrier's beam as it passes overhead
-        if (o.type === 'barrier' && p.sliding > 0) continue;
-        if (aabb(pr, obstacleRect(o))) {
-          hitObstacle(o);
-          break;
-        }
-      }
+  // Checkpoints (handle wrap-around)
+  for (const cpIndex of Road.checkpoints) {
+    const crossed = prevIndex < cpIndex && cpIndex <= currIndex;
+    const wrapped = prevIndex > currIndex && (cpIndex > prevIndex || cpIndex <= currIndex);
+    if (crossed || wrapped) {
+      g.time += CHECKPOINT_BONUS;
+      flash(`CHECKPOINT +${CHECKPOINT_BONUS}s`);
+      Sfx.checkpoint();
     }
   }
 
-  // Pickup grabs (generous box)
-  const cx = playerCenterX();
-  const grab = { x: cx - 30, y: PLAYER_Y - SPRITE_H + p.y - 10, w: 60, h: SPRITE_H + 20 };
-  for (const c of g.pickups) {
-    const cxx = world.laneX(c.lane) + Math.sin(c.sway * 1.3) * 3;
-    const cy = c.y + Math.sin(c.sway) * 4;
-    if (aabb(grab, { x: cxx, y: cy, w: 8 * SCALE, h: 12 * SCALE })) {
-      c.taken = true;
-      g.cans++;
-      Sfx.pickup();
-      spawnScorePop(cxx, cy, '+50');
-      for (let i = 0; i < 6; i++) {
-        g.particles.push({
-          x: cxx + 12, y: cy + 14,
-          vx: (Math.random() - 0.5) * 4, vy: (Math.random() - 0.5) * 3,
-          life: 20, size: 2 + Math.random() * 2, color: '#f5d23c',
-        });
-      }
-    }
+  g.time -= dt;
+  if (g.time <= 0) {
+    g.time = 0;
+    flash('TIME UP');
+    g.gameOver();
   }
-  g.pickups = g.pickups.filter((c) => !c.taken);
 
-  // Particles drift downward behind the runner
-  for (const pt of g.particles) {
-    pt.x += pt.vx;
-    pt.y += pt.vy + g.speed * 0.35;
-    pt.life--;
-  }
-  g.particles = g.particles.filter((pt) => pt.life > 0);
+  g.score += dt * (g.speed / MAX_SPEED) * 120;
 
-  for (const s of g.scorePops) { s.y -= 1; s.life--; }
-  g.scorePops = g.scorePops.filter((s) => s.life > 0);
+  updateTraffic(dt);
+  updateParticles(dt);
 
   if (g.shake > 0) g.shake--;
+  if (g.msgTimer > 0) g.msgTimer--;
+
+  world.update(dt, playerSeg.curve, g.speed, playerSeg.p1.world.y);
+  Engine.setPitch(speedPercent);
 }
 
-function hitObstacle(o) {
+function flash(text) {
+  Game.msg = text;
+  Game.msgTimer = 90;
+}
+
+function updateTraffic(dt) {
   const g = Game;
-  const p = g.player;
-  g.lives--;
-  g.shake = 16;
-  Sfx.hit();
-  p.stumbling = 55;
-  p.invuln = INVULN_TIME;
-  p.sliding = 0;
-  p.y = 0;
-  p.vy = 0;
-  // Knock the obstacle off-screen so we run through it
-  o.y = canvas.height + 200;
-  spawnDust(12);
-  if (g.lives <= 0) {
-    g.state = 'gameover';
-    Sfx.gameover();
+  for (const car of g.cars) {
+    const oldSeg = Road.findSegment(car.z);
+    car.z = (car.z + car.speed * dt) % Road.trackLength;
+    const newSeg = Road.findSegment(car.z);
+    if (oldSeg !== newSeg) {
+      const idx = oldSeg.cars.indexOf(car);
+      if (idx >= 0) oldSeg.cars.splice(idx, 1);
+      newSeg.cars.push(car);
+    }
+
+    // Collision with the player
+    const playerSeg = Road.findSegment(g.position + Road.playerZ());
+    if (newSeg === playerSeg || Road.findSegment(car.z + Road.SEG_LEN) === playerSeg) {
+      if (Math.abs(car.offset - g.playerX) < 0.45 && g.speed > car.speed) {
+        g.speed = car.speed * 0.6;
+        g.shake = 16;
+        Sfx.crash();
+        spawnDust();
+        g.playerX += (g.playerX > car.offset ? 1 : -1) * 0.12;
+      }
+    }
   }
+}
+
+function spawnDust() {
+  const g = Game;
+  for (let i = 0; i < 5; i++) {
+    g.particles.push({
+      x: canvas.width / 2 + (Math.random() - 0.5) * 160,
+      y: canvas.height * 0.88 + Math.random() * 20,
+      vx: (Math.random() - 0.5) * 3,
+      vy: -(1 + Math.random() * 2),
+      life: 16 + Math.random() * 12,
+      size: 2 + Math.random() * 4,
+      color: 'rgba(200, 190, 175, 0.7)',
+    });
+  }
+}
+
+function updateParticles(dt) {
+  const g = Game;
+  for (const p of g.particles) {
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= dt * 60;
+  }
+  g.particles = g.particles.filter((p) => p.life > 0);
 }
 
 /* ---------------- Draw ---------------- */
 
 function draw() {
   const g = Game;
-  const p = g.player;
 
   ctx.save();
   if (g.shake > 0) {
@@ -404,60 +256,18 @@ function draw() {
 
   world.draw();
 
-  const cx = playerCenterX();
+  const info = Road.render(ctx, canvas.width, canvas.height, g.position, g.playerX, g.cars);
 
-  // Shadows
-  drawShadow(cx, PLAYER_Y + 4, 20 * SCALE, 0.30);
-  for (const o of g.obstacles) {
-    drawShadow(o.x + o.spec.w / 2, o.y + o.spec.h + 2, o.spec.w * 0.9, 0.22);
-  }
+  drawPlayerCar(info);
 
-  // Obstacles (descending, draw in distance order)
-  const sorted = [...g.obstacles].sort((a, b) => a.y - b.y);
-  for (const o of sorted) {
-    drawSprite(ctx, o.type, o.x, o.y);
-  }
-
-  // Pickups
-  for (const c of g.pickups) {
-    const cxx = world.laneX(c.lane) + Math.sin(c.sway * 1.3) * 3;
-    const cy = c.y + Math.sin(c.sway) * 4;
-    drawShadow(cxx + 12, cy + 12 * SCALE + 4, 10 * SCALE, 0.12);
-    drawSprite(ctx, 'can', cxx, cy);
-  }
-
-  // Player
-  if (g.state === 'playing' || g.state === 'gameover') {
-    const flicker = p.invuln > 0 && Math.floor(g.frame / 4) % 2 === 0;
-    if (!flicker) {
-      let name;
-      if (p.stumbling > 0) name = 'stumble';
-      else if (p.sliding > 0) name = 'slide';
-      else if (p.y < 0) name = 'jump';
-      else name = ['run1', 'run2', 'run3', 'run4'][Math.floor(p.animFrame) % 4];
-      drawSprite(ctx, name, cx - SPRITE_W / 2, PLAYER_Y - SPRITE_H + p.y, false, 0);
-    }
-  }
-
-  // Particles
-  for (const pt of g.particles) {
-    ctx.globalAlpha = Math.min(1, pt.life / 20);
-    ctx.fillStyle = pt.color;
-    ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+  for (const p of g.particles) {
+    ctx.globalAlpha = Math.min(1, p.life / 18);
+    ctx.fillStyle = p.color;
+    ctx.fillRect(p.x, p.y, p.size, p.size);
   }
   ctx.globalAlpha = 1;
 
-  // Score pops
-  ctx.font = 'bold 14px monospace';
-  ctx.fillStyle = '#fff';
-  for (const s of g.scorePops) {
-    ctx.globalAlpha = Math.min(1, s.life / 15);
-    ctx.fillText(s.text, s.x, s.y);
-  }
-  ctx.globalAlpha = 1;
-
-  world.drawForeground();
-
+  world.drawVignette();
   ctx.restore();
 
   if (g.state === 'playing' || g.state === 'gameover') drawHUD();
@@ -465,72 +275,71 @@ function draw() {
   if (g.state === 'gameover') drawGameOver();
 }
 
-function drawShadow(centerX, y, w, alpha) {
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.fillStyle = '#000';
-  ctx.beginPath();
-  ctx.ellipse(centerX, y, w / 2, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+function drawPlayerCar(info) {
+  const g = Game;
+  const speedPercent = g.speed / MAX_SPEED;
+  const destW = (24 * (Road.CAM_D / Road.playerZ()) * canvas.width * (0.22 / 24) * Road.ROAD_W) / 2;
+  const destH = destW * (14 / 24);
+  const bounce = keys.gas ? Math.sin(g.position / 12) * speedPercent * 2.4 : 0;
+  const offroad = Math.abs(g.playerX) > 1 && g.speed > 100
+    ? (Math.random() - 0.5) * 5 * speedPercent : 0;
+  const name = keys.left ? 'carLeft' : keys.right ? 'carRight' : 'carStraight';
+  const cx = canvas.width / 2;
+  const baseY = canvas.height * 0.93 + bounce + offroad;
+  drawScaled(ctx, name, cx, baseY, destW, null);
 }
 
 function drawHUD() {
   const g = Game;
   ctx.save();
-  ctx.font = 'bold 20px monospace';
-  ctx.fillStyle = 'rgba(0,0,0,0.45)';
-  ctx.fillRect(0, 0, canvas.width, 44);
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 30px monospace';
+  ctx.fillStyle = g.time < 10 && g.frame % 30 < 15 ? '#ff5c4a' : '#fff';
+  ctx.fillText(`TIME ${Math.ceil(g.time)}`, canvas.width / 2, 38);
 
+  ctx.textAlign = 'left';
+  ctx.font = 'bold 18px monospace';
   ctx.fillStyle = '#fff';
-  ctx.fillText(`SCORE ${g.score()}`, 16, 29);
+  ctx.fillText(`SCORE ${Math.floor(g.score)}`, 16, 28);
   ctx.fillStyle = '#f5d23c';
-  ctx.fillText(`🥫 ${g.cans}`, 230, 29);
-  ctx.fillStyle = '#9be29b';
-  ctx.fillText(`SPD ${(g.speed / BASE_SPEED).toFixed(1)}x`, 330, 29);
+  ctx.fillText(`${(g.distance / 12000).toFixed(1)} km`, 16, 52);
 
-  for (let i = 0; i < 3; i++) {
-    ctx.fillStyle = i < g.lives ? '#e8534a' : 'rgba(255,255,255,0.2)';
-    drawHeart(canvas.width - 40 - i * 30, 12, 10);
+  ctx.textAlign = 'right';
+  ctx.fillStyle = '#9be29b';
+  ctx.fillText(`${Math.round((g.speed / MAX_SPEED) * 300)} km/h`, canvas.width - 16, 28);
+
+  if (g.msgTimer > 0 && g.msg) {
+    ctx.textAlign = 'center';
+    ctx.globalAlpha = Math.min(1, g.msgTimer / 20);
+    ctx.fillStyle = '#f5d23c';
+    ctx.font = 'bold 34px monospace';
+    ctx.fillText(g.msg, canvas.width / 2, canvas.height * 0.35);
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }
 
-function drawHeart(x, y, s) {
-  ctx.beginPath();
-  ctx.moveTo(x + s / 2, y + s * 0.35);
-  ctx.bezierCurveTo(x + s / 2, y, x, y, x, y + s * 0.35);
-  ctx.bezierCurveTo(x, y + s * 0.7, x + s / 2, y + s * 0.9, x + s / 2, y + s);
-  ctx.bezierCurveTo(x + s / 2, y + s * 0.9, x + s, y + s * 0.7, x + s, y + s * 0.35);
-  ctx.bezierCurveTo(x + s, y, x + s / 2, y, x + s / 2, y + s * 0.35);
-  ctx.fill();
-}
-
 function drawTitle() {
   ctx.save();
-  ctx.fillStyle = 'rgba(10, 14, 30, 0.72)';
+  ctx.fillStyle = 'rgba(10, 14, 30, 0.7)';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
 
   ctx.textAlign = 'center';
   ctx.fillStyle = '#f5d23c';
-  ctx.font = 'bold 64px monospace';
-  ctx.fillText('SODA DASH', canvas.width / 2, canvas.height / 2 - 70);
-
-  const bob = Math.sin(Date.now() / 180) * 4;
-  drawSprite(ctx, ['run1', 'run2', 'run3', 'run4'][Math.floor(Date.now() / 120) % 4],
-    canvas.width / 2 - 24, canvas.height / 2 - 40 + bob);
-
+  ctx.font = 'bold 60px monospace';
+  ctx.fillText('SODA DASH', canvas.width / 2, canvas.height / 2 - 80);
+  ctx.font = 'bold 22px monospace';
   ctx.fillStyle = '#fff';
-  ctx.font = '18px monospace';
-  ctx.fillText('Run up the street — an endless runner homage', canvas.width / 2, canvas.height / 2 + 46);
+  ctx.fillText('PSEUDO-3D ARCADE RACER', canvas.width / 2, canvas.height / 2 - 44);
+
   ctx.fillStyle = '#cfd6e4';
   ctx.font = '15px monospace';
-  ctx.fillText('← → switch lanes    ↑ / SPACE jump    ↓ slide    M mute', canvas.width / 2, canvas.height / 2 + 84);
-  ctx.fillText('Jump crates & cones · Slide under barriers · Dodge trucks', canvas.width / 2, canvas.height / 2 + 110);
+  ctx.fillText('↑ / hold GAS to accelerate    ← → steer    ↓ BRAKE    M mute', canvas.width / 2, canvas.height / 2 + 6);
+  ctx.fillText('Dodge traffic · Stay on the road · Beat the checkpoints', canvas.width / 2, canvas.height / 2 + 32);
 
   ctx.fillStyle = Math.floor(Date.now() / 450) % 2 === 0 ? '#fff' : '#8fa0c0';
   ctx.font = 'bold 20px monospace';
-  ctx.fillText('PRESS SPACE TO RUN', canvas.width / 2, canvas.height / 2 + 160);
+  ctx.fillText('PRESS SPACE TO DRIVE', canvas.width / 2, canvas.height / 2 + 90);
   ctx.restore();
 }
 
@@ -543,31 +352,37 @@ function drawGameOver() {
   ctx.textAlign = 'center';
   ctx.fillStyle = '#e8534a';
   ctx.font = 'bold 52px monospace';
-  ctx.fillText('WIPEOUT!', canvas.width / 2, canvas.height / 2 - 40);
+  ctx.fillText('TIME UP!', canvas.width / 2, canvas.height / 2 - 50);
 
   ctx.fillStyle = '#fff';
   ctx.font = '24px monospace';
-  ctx.fillText(`Score: ${g.score()}`, canvas.width / 2, canvas.height / 2 + 8);
-  ctx.fillText(`Distance: ${Math.floor(g.distance)} m    Cans: ${g.cans}`, canvas.width / 2, canvas.height / 2 + 42);
+  ctx.fillText(`Score: ${Math.floor(g.score)}`, canvas.width / 2, canvas.height / 2);
+  ctx.fillText(`Distance: ${(g.distance / 12000).toFixed(1)} km`, canvas.width / 2, canvas.height / 2 + 36);
 
   const best = Number(localStorage.getItem('sodadash_best') || 0);
-  const isBest = g.score() > best;
-  if (isBest) localStorage.setItem('sodadash_best', g.score());
-  ctx.fillStyle = isBest ? '#f5d23c' : '#9aa3ad';
+  ctx.fillStyle = g.score >= best ? '#f5d23c' : '#9aa3ad';
   ctx.font = '18px monospace';
-  ctx.fillText(isBest ? '★ NEW BEST! ★' : `Best: ${best}`, canvas.width / 2, canvas.height / 2 + 80);
+  ctx.fillText(g.score >= best ? '★ NEW BEST! ★' : `Best: ${best}`, canvas.width / 2, canvas.height / 2 + 76);
 
   ctx.fillStyle = Math.floor(Date.now() / 450) % 2 === 0 ? '#fff' : '#8fa0c0';
   ctx.font = 'bold 18px monospace';
-  ctx.fillText('PRESS SPACE TO RETRY', canvas.width / 2, canvas.height / 2 + 126);
+  ctx.fillText('PRESS SPACE TO DRIVE AGAIN', canvas.width / 2, canvas.height / 2 + 124);
   ctx.restore();
 }
 
-/* ---------------- Main loop ---------------- */
+/* ---------------- Main loop (fixed 60 Hz step) ---------------- */
 
-function loop() {
-  update();
+let last = null;
+function loop(ts) {
+  if (last == null) last = ts;
+  let dt = Math.min(0.05, (ts - last) / 1000);
+  last = ts;
+  while (dt > 0) {
+    const step = Math.min(dt, 1 / 60);
+    update(step);
+    dt -= step;
+  }
   draw();
   requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);
