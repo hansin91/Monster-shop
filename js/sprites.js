@@ -1,131 +1,103 @@
 /* ============================================================
    Soda Dash GP — sprites.js
-   Original pixel art for the pseudo-3D racer: rear-view cars
-   (player + traffic tints), palms, billboards, bushes.
-   Each sprite is a character grid rendered to an offscreen
-   canvas at build time.
+   Original pixel art for the pseudo-3D racer: rear-view sports
+   cars (player + traffic recolors), palms, billboards, bushes.
+   Grids rendered to offscreen canvases at build time; traffic
+   variants recolor the same grid; steering lean is a rotation.
    ============================================================ */
 
 const PALETTE = {
   '.': null,
-  'K': '#14151d',               // outline / tires
+  'K': '#14151d',               // outline
   'R': '#d0392e',               // player body
-  'r': '#9c2620',               // player shade
-  'B': '#2e6fd8', 'b': '#1c4a9e',   // traffic blue
-  'Y': '#e8b32e', 'y': '#b4821a',   // traffic yellow
-  'G': '#3f9e58', 'g': '#2a6e3c',   // traffic green
-  'D': '#23252f',               // window dark
-  'X': '#ff9d3c',               // taillights
-  'w': '#c9ced6',               // bumper silver
-  'T': '#2b2c36',               // tire
-  'S': '#7a4a21',               // trunk brown
+  'r': '#9c2620',               // body shade
+  'D': '#1c2740',               // rear window
+  'd': '#46648c',               // window reflection
+  'X': '#ff5340',               // taillights
+  'w': '#c9ced6',               // bumper
+  'T': '#2b2c36',               // tires
+  'L': '#2f8a54',               // palm fronds
+  'l': '#1d5c37',               // frond shade
+  'S': '#7a4a21',               // trunk
   's': '#5c3517',               // trunk shade
-  'L': '#2f7a4c',               // palm leaves
-  'l': '#1f5a36',               // palm leaves shade
-  'M': '#8b949e',               // metal post
-  'm': '#5f666e',               // metal shade
   'W': '#e8e0d0',               // billboard panel
   'N': '#f5d23c',               // billboard text
   'F': '#3a6e40',               // bush
   'f': '#2a5230',               // bush shade
 };
 
-/* ---------------- Rear-view car, 24w x 14h ---------------- */
+/* ---------------- Rear-view sports coupe, 32w x 18h ---------------- */
 
 const CAR_BASE = [
-  '........KKKKKKKK........',
-  '.......KARRAAAAAK.......',
-  '......KADDDDDDDAAK......',
-  '......KADDDDDDDAaK......',
-  '.....KAaAAAAAAAaAAK.....',
-  '....KAAAAAAAAAAAAAAK....',
-  '...KAAxxAAAAAAAAxxAAK...',
-  '...KAaxAAAAAAAAAAxaAK...',
-  '...KKKKKKKKKKKKKKKKKK...',
-  '...KwwKKKKKKKKKKKKwwK...',
-  '...KKKKKKKKKKKKKKKKKK...',
-  '..KTTKK............KKTTK',
-  '..KTTKK............KKTTK',
-  '...KK................KK.',
+  '...KKKKKKKKKKKKKKKKKKKKKKKKKK...',
+  '...KrrrrrrrrrrrrrrrrrrrrrrrrK...',
+  '...KK..K..KKKKKKKKKKKK..K..KK...',
+  '.........KRDDdddDDDDDRK.........',
+  '.........KRDDDDDDDDDDRK.........',
+  '........KRRDDDDDDDDDDRRK........',
+  '.......KRRRDDDDDDDDDDRRRK.......',
+  '...KRRRRRRRRRRRRRRRRRRRRRRRRK...',
+  '..KRRRRRRRRRRRRRRRRRRRRRRRRRRK..',
+  '..KRrXXXRRRRRRRRRRRRRRRRXXXrRK..',
+  '..KRrXXXRRRRRRRRRRRRRRRRXXXrRK..',
+  '..KrrrrRRRRRRRRRRRRRRRRRRrrrrK..',
+  '..KwwwwwwwwwwwwwwwwwwwwwwwwwwK..',
+  '..KKKKKKKKKKKKKKKKKKKKKKKKKKKK..',
+  '.KTTTTTKKKKKKKKKKKKKKKKKKTTTTK..',
+  '.KTTTTT..................TTTTK..',
+  '.KTTTTT..................TTTTK..',
+  '..KKKKK..................KKKK...',
 ];
 
-/* Skew the cabin rows sideways to fake a steering lean. */
-function skewGrid(rows, shift) {
-  const w = Math.max(...rows.map((r) => r.length));
-  return rows.map((row, i) => {
-    const amount = Math.round(shift * (1 - i / rows.length) * (i < 9 ? 1 : 0.25));
-    if (amount === 0) return row;
-    if (amount > 0) return '.'.repeat(amount) + row.slice(0, w - amount);
-    return row.slice(-amount) + '.'.repeat(-amount);
-  });
-}
-
-function tintGrid(rows, map) {
-  return rows.map((row) => row.replace(/[Aax]/g, (ch) => map[ch] || ch));
-}
-
-const CAR_STRAIGHT = CAR_BASE;
-const CAR_LEFT = skewGrid(CAR_BASE, -3);
-const CAR_RIGHT = skewGrid(CAR_BASE, 3);
-
-const TRAFFIC_BLUE = tintGrid(CAR_BASE, { A: 'B', a: 'b' });
-const TRAFFIC_YELLOW = tintGrid(CAR_BASE, { A: 'Y', a: 'y' });
-const TRAFFIC_GREEN = tintGrid(CAR_BASE, { A: 'G', a: 'g' });
-
-/* ---------------- Palm tree, 22w x 30h ---------------- */
-
-const PALM = [
-  '......LL.....LL.......',
-  '...LLLLLLL.LLLLLL.....',
-  '..LLLlLLLLLLLLLLlL....',
-  '.LLLLllLL..LLllLLLL...',
-  '.LLll..........llLL...',
-  '.LLl....LlLL....lLL...',
-  '.LL....LlLlLL....LL...',
-  '.ll....LlLlL.....ll...',
-  '........LlLL..........',
-  '........LlS...........',
-  '.......LSs............',
-  '.......Ss.............',
-  '......LSs.............',
-  '......Ss..............',
-  '.....LSs..............',
-  '.....Ss...............',
-  '....LSs...............',
-  '....Ss................',
-  '...LSs................',
-  '...Ss.................',
-  '..LSs.................',
-  '..Ss..................',
-  '.LSs..................',
-  '.Ss...................',
-  'LSs...................',
-  'Ss....................',
-  'sS....................',
-  'SS....................',
-  'SS....................',
-  'SS....................',
-];
-
-/* ---------------- Billboard, 22w x 16h ("SODA") ---------------- */
+/* ---------------- Billboard, 19w x 15h ("SODA") ---------------- */
 
 const BILLBOARD = [
-  'KKKKKKKKKKKKKKKKKKKKKK',
-  'KWWWWWWWWWWWWWWWWWWWWK',
-  'KWNNN.WWN.WWNN.WWNNNWK',
-  'KWN.WN.WNNN.WNN.WWN.WK',
-  'KWNNNN.WWN.WWNN.WWNNWK',
-  'KWN..N.WNNN.WNN.WWN.WK',
-  'KWNNN..WWN.WWNN.WWNNWK',
-  'KWWWWWWWWWWWWWWWWWWWWK',
-  'KKKKKKKKKKKKKKKKKKKKKK',
-  '.....KMM......MM.....',
-  '.....KMM......MM.....',
-  '.....KMM......MM.....',
-  '.....KmM......Mm.....',
-  '.....KMM......MM.....',
-  '....KMMM....KMMM....',
-  '....KKKK....KKKK....',
+  'KKKKKKKKKKKKKKKKKKK',
+  'KWWWWWWWWWWWWWWWWWK',
+  'KWNNN.NNN.NN..NNNWK',
+  'KWN...N.N.N.N.N.NWK',
+  'KWNNN.N.N.N.N.NNNWK',
+  'KW..N.N.N.N.N.N.NWK',
+  'KWNNN.NNN.NN..N.NWK',
+  'KWWWWWWWWWWWWWWWWWK',
+  'KKKKKKKKKKKKKKKKKKK',
+  '....KK.......KK....',
+  '....KK.......KK....',
+  '....KK.......KK....',
+  '....KK.......KK....',
+  '....KK.......KK....',
+  '...KKKK.....KKKK...',
+];
+
+/* ---------------- Palm, 22w x 26h ---------------- */
+
+const PALM = [
+  '........LLLLLLLL......',
+  '.....LLLLLLLLLLLL.....',
+  '..LLLLLLLLllLLLLLLLL..',
+  '.LLLLLL..........LLLL.',
+  'LLLLL..............LLL',
+  '.llL................ll',
+  '...ll............ll...',
+  '.........LLLL.........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
+  '..........SS..........',
+  '..........sS..........',
+  '..........SS..........',
 ];
 
 /* ---------------- Bush, 12w x 6h ---------------- */
@@ -139,29 +111,20 @@ const BUSH = [
   'FFFFFfFFFFFf',
 ];
 
-/* ---------------- Registry ---------------- */
+/* ---------------- Registry (traffic = recolored player grid) ---------------- */
 
 const SPRITES = {
-  carStraight: CAR_STRAIGHT,
-  carLeft: CAR_LEFT,
-  carRight: CAR_RIGHT,
-  trafficBlue: TRAFFIC_BLUE,
-  trafficYellow: TRAFFIC_YELLOW,
-  trafficGreen: TRAFFIC_GREEN,
-  palm: PALM,
-  billboard: BILLBOARD,
-  bush: BUSH,
+  carStraight: { rows: CAR_BASE },
+  trafficBlue:   { rows: CAR_BASE, colors: { R: '#2e6fd8', r: '#1c4a9e' } },
+  trafficYellow: { rows: CAR_BASE, colors: { R: '#e8b32e', r: '#b4821a' } },
+  trafficGreen:  { rows: CAR_BASE, colors: { R: '#3f9e58', r: '#2a6e3c' } },
+  palm:    { rows: PALM },
+  billboard: { rows: BILLBOARD },
+  bush:    { rows: BUSH },
 };
 
-/* Pre-render every sprite (and per-variant) to offscreen canvases. */
-const SpriteCache = {};
-function buildSprites() {
-  for (const [name, rows] of Object.entries(SPRITES)) {
-    SpriteCache[name] = renderGrid(rows);
-  }
-}
-
-function renderGrid(rows) {
+/* Render a grid to an offscreen canvas; `colors` overrides palette entries. */
+function renderGrid(rows, colors) {
   const h = rows.length;
   const w = Math.max(...rows.map((r) => r.length));
   const cv = document.createElement('canvas');
@@ -171,7 +134,8 @@ function renderGrid(rows) {
   for (let y = 0; y < h; y++) {
     const row = rows[y];
     for (let x = 0; x < row.length; x++) {
-      const color = PALETTE[row[x]];
+      const ch = row[x];
+      const color = (colors && colors[ch]) || PALETTE[ch];
       if (!color) continue;
       c.fillStyle = color;
       c.fillRect(x, y, 1, 1);
@@ -180,18 +144,33 @@ function renderGrid(rows) {
   return cv;
 }
 
-/* Draw a sprite scaled so its width equals destW, bottom anchored at (cx, baseY). */
-function drawScaled(ctx, name, cx, baseY, destW, clipY) {
+const SpriteCache = {};
+function buildSprites() {
+  for (const [name, def] of Object.entries(SPRITES)) {
+    SpriteCache[name] = renderGrid(def.rows, def.colors);
+  }
+}
+
+/* Draw a sprite scaled to destW, bottom-anchored at (cx, baseY),
+   optionally rotated (steering lean) and clipped by a hill crest. */
+function drawScaled(ctx, name, cx, baseY, destW, clipY, rot = 0) {
   const cv = SpriteCache[name];
-  if (!cv) return;
+  if (!cv || destW <= 0) return;
   const destH = destW * (cv.height / cv.width);
-  const dx = cx - destW / 2;
-  const dy = baseY - destH;
   let sH = cv.height, dH = destH;
+  const dy = baseY - destH;
   if (clipY != null && dy + destH > clipY) {
     dH = clipY - dy;
     if (dH <= 0) return;
     sH = (dH / destH) * cv.height;
   }
-  ctx.drawImage(cv, 0, 0, cv.width, sH, dx, dy, destW, dH);
+  if (rot) {
+    ctx.save();
+    ctx.translate(cx, baseY - destH / 2);
+    ctx.rotate(rot);
+    ctx.drawImage(cv, 0, 0, cv.width, sH, -destW / 2, -destH / 2, destW, dH);
+    ctx.restore();
+  } else {
+    ctx.drawImage(cv, 0, 0, cv.width, sH, cx - destW / 2, baseY - destH, destW, dH);
+  }
 }

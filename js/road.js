@@ -236,7 +236,7 @@ const Road = (() => {
   function playerZ() { return CAM_H * CAM_D; }
 
   return {
-    build, findSegment, render, playerZ,
+    build, findSegment, render, playerZ, spriteWidth,
     get trackLength() { return trackLength; },
     get checkpoints() { return checkpoints; },
     get segmentCount() { return segments.length; },
