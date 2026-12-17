@@ -8,8 +8,12 @@
 const SCALE = 3;
 const LANES = 3;
 
-const GRAVITY = 0.62;
-const JUMP_V = -13.2;
+const GRAVITY_RISE = 0.40;     // gentle ascent
+const GRAVITY_APEX = 0.20;     // hang zone near the top of the arc
+const GRAVITY_FALL = 0.52;     // soft but slightly firmer descent
+const APEX_WINDOW = 2.4;       // |vy| below this counts as "apex"
+const JUMP_V = -10.4;
+const FAST_FALL_V = 7;         // slide-input fast-fall, tuned for the floatier arc
 const SLIDE_TIME = 42;         // frames
 const INVULN_TIME = 80;        // frames after a hit
 const BASE_SPEED = 5.2;
@@ -117,7 +121,7 @@ function tryJump() {
 
 function trySlide() {
   const p = Game.player;
-  if (p.y > 0) { p.vy = Math.max(p.vy, 6); return; }  // fast-fall into slide
+  if (p.y > 0) { p.vy = Math.max(p.vy, FAST_FALL_V); return; }  // fast-fall into slide
   if (p.sliding <= 0 && p.stumbling <= 0) {
     p.sliding = SLIDE_TIME;
     Sfx.slide();
@@ -275,9 +279,15 @@ function update() {
   p.laneOffset += (p.lane - p.laneOffset) * 0.18;
   if (Math.abs(p.lane - p.laneOffset) < 0.01) p.laneOffset = p.lane;
 
-  // Vertical physics (jump)
+  // Vertical physics (jump) — asymmetric gravity for a floaty arc
   if (p.y < 0 || p.vy < 0) {
-    p.vy += GRAVITY;
+    let grav;
+    if (p.vy < 0) {
+      grav = Math.abs(p.vy) < APEX_WINDOW ? GRAVITY_APEX : GRAVITY_RISE;
+    } else {
+      grav = p.vy < APEX_WINDOW ? GRAVITY_APEX : GRAVITY_FALL;
+    }
+    p.vy += grav;
     p.y += p.vy;
     if (p.y >= 0) {
       p.y = 0;
