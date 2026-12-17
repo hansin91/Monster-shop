@@ -10,8 +10,11 @@ or trademarked assets.
 No build step. Open `index.html` in any modern browser, or serve the folder:
 
 ```bash
-npx serve .        # or: python3 -m http.server 8000
+npx serve . -l 8080        # or: python3 -m http.server 8080
 ```
+
+Then open http://localhost:8080. Any free port works — swap `8080` for your
+preferred one in either command.
 
 ## Controls
 
