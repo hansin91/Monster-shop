@@ -185,7 +185,7 @@ function weightedPick(items, weights) {
 const OBSTACLE_SPECS = {
   crate:   { w: 16 * SCALE, h: 16 * SCALE, hitboxTop: 4,  jumpable: true,  slideable: false },
   cone:    { w: 16 * SCALE, h: 16 * SCALE, hitboxTop: 10, jumpable: true,  slideable: false },
-  barrier: { w: 16 * SCALE, h: 16 * SCALE, hitboxTop: 0,  jumpable: false, slideable: true  },
+  barrier: { w: 16 * SCALE, h: 16 * SCALE, hitboxH: 8 * SCALE, jumpable: false, slideable: true },
   truck:   { w: 28 * SCALE, h: 30 * SCALE, hitboxTop: 0,  jumpable: false, slideable: false },
 };
 
@@ -244,16 +244,17 @@ function playerCenterX() {
 function playerRect(p) {
   const cx = playerCenterX();
   if (p.sliding > 0) {
-    return { x: cx - SPRITE_W / 2, y: PLAYER_Y - 11 * SCALE, w: SPRITE_W, h: 11 * SCALE };
+    // Low profile: a barrier's beam bottom passes 1-2px above this band
+    return { x: cx - SPRITE_W / 2, y: PLAYER_Y - 22, w: SPRITE_W, h: 22 };
   }
   return { x: cx - 18, y: PLAYER_Y - SPRITE_H + p.y, w: 36, h: SPRITE_H };
 }
 
 function obstacleRect(o) {
   const spec = o.spec;
-  const h = spec.slideable && !spec.jumpable ? 9 * SCALE + 22 : spec.h;
-  const topOffset = spec.slideable && !spec.jumpable ? 0 : spec.hitboxTop;
-  return { x: o.x, y: o.y + topOffset, w: spec.w, h: h - topOffset };
+  // Barriers are hit only on their beam; the space beneath is open for slides
+  const h = spec.hitboxH || spec.h;
+  return { x: o.x, y: o.y + (spec.hitboxTop || 0), w: spec.w, h };
 }
 
 function aabb(a, b) {
@@ -324,6 +325,8 @@ function update() {
     const pr = playerRect(p);
     for (const o of g.obstacles) {
       if (Math.abs(o.lane - p.laneOffset) < 0.5) {
+        // A timed slide ducks under a barrier's beam as it passes overhead
+        if (o.type === 'barrier' && p.sliding > 0) continue;
         if (aabb(pr, obstacleRect(o))) {
           hitObstacle(o);
           break;
