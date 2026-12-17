@@ -4,5 +4,5 @@ window.__game = new Phaser.Game({
   width: 800,
   height: 600,
   backgroundColor: "#fdf3e0",
-  scene: [LanguageScene, CharacterScene, LemonadeScene],
+  scene: [LanguageScene, CharacterScene, HubScene, CountingLab, MoneyLab, WordsLab, AddingLab],
 });

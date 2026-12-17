@@ -1,6 +1,6 @@
-// Character select — animated runner previews (not emoji heads). Each
-// character is a small walking figure in its own colors; its name is spoken
-// in the chosen language before the run starts.
+// Character select — animated buddy previews. Each buddy is a small
+// full-body emoji figure; its name is spoken in the chosen language
+// before the labs begin.
 
 class CharacterScene extends Phaser.Scene {
   constructor() {
@@ -9,17 +9,18 @@ class CharacterScene extends Phaser.Scene {
 
   create() {
     const w = this.scale.width;
+    const lang = sceneLang(this);
     this.add.rectangle(w / 2, 300, w, 600, 0xfdf3e0);
 
     this.add
-      .text(w / 2, 100, LEMON.shopkeeper[this.lang()], {
+      .text(w / 2, 100, LAB.pickBuddy[lang], {
         fontFamily: "Arial",
         fontSize: "28px",
         color: "#333",
         fontStyle: "bold",
       })
       .setOrigin(0.5);
-    this.speak(LEMON.shopkeeper[this.lang()]);
+    speakText(this, LAB.pickBuddy[lang]);
 
     CHARACTERS.forEach((character, i) => {
       const x = 160 + (i % 2) * 480;
@@ -35,30 +36,17 @@ class CharacterScene extends Phaser.Scene {
       zone.on("pointerout", () => runner.container.setScale(1.2));
       zone.on("pointerup", () => {
         this.registry.set("character", character);
-        this.speak(character.names[this.lang()]);
-        this.time.delayedCall(400, () => this.scene.start("LemonadeScene"));
+        speakText(this, character.names[lang]);
+        this.time.delayedCall(400, () => this.scene.start("HubScene"));
       });
 
       this.add
-        .text(x, y + 100, character.names[this.lang()], {
+        .text(x, y + 100, character.names[lang], {
           fontFamily: "Arial",
           fontSize: "22px",
           color: "#555",
         })
         .setOrigin(0.5);
     });
-  }
-
-  lang() {
-    return this.registry.get("lang") || "en";
-  }
-
-  speak(text) {
-    if (!window.speechSynthesis) return;
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.lang = SPEECH_LANGS[this.lang()] || "en-US";
-    utterance.rate = 0.95;
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(utterance);
   }
 }
