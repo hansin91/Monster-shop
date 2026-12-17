@@ -451,6 +451,8 @@ function draw() {
   }
   ctx.globalAlpha = 1;
 
+  world.drawForeground();
+
   ctx.restore();
 
   if (g.state === 'playing' || g.state === 'gameover') drawHUD();
