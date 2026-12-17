@@ -121,7 +121,7 @@ function tryJump() {
 
 function trySlide() {
   const p = Game.player;
-  if (p.y > 0) { p.vy = Math.max(p.vy, FAST_FALL_V); return; }  // fast-fall into slide
+  if (p.y < 0) { p.vy = Math.max(p.vy, FAST_FALL_V); return; }  // airborne: slam down into slide
   if (p.sliding <= 0 && p.stumbling <= 0) {
     p.sliding = SLIDE_TIME;
     Sfx.slide();
