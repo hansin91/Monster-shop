@@ -10,11 +10,13 @@ or trademarked assets.
 No build step. Open `index.html` in any modern browser, or serve the folder:
 
 ```bash
-npx serve . -l 8080        # or: python3 -m http.server 8080
+npm start                  # zero-dependency Node server on port 8080
+npx serve . -l 8080        # or
+python3 -m http.server 8080
 ```
 
-Then open http://localhost:8080. Any free port works — swap `8080` for your
-preferred one in either command.
+Then open http://localhost:8080. Any free port works — set `PORT=3000 npm start`
+or swap the port in the other commands.
 
 ## Controls
 
