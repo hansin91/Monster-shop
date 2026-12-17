@@ -1,0 +1,9 @@
+{
+  "name": "soda-dash",
+  "version": "1.0.0",
+  "description": "Original endless-runner game — pixel-art runner in a parallax dusk city",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  }
+}
