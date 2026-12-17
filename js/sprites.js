@@ -1,371 +1,197 @@
 /* ============================================================
-   Soda Dash — sprites.js
-   Original hand-crafted pixel art, defined as character grids.
-   Each sprite: array of strings, one char per pixel, palette map.
+   Soda Dash GP — sprites.js
+   Original pixel art for the pseudo-3D racer: rear-view cars
+   (player + traffic tints), palms, billboards, bushes.
+   Each sprite is a character grid rendered to an offscreen
+   canvas at build time.
    ============================================================ */
 
 const PALETTE = {
-  '.': null,                    // transparent
-  'K': '#1b1b23',               // outline
-  'S': '#f2c390',               // skin
-  's': '#d99a66',               // skin shade
-  'C': '#2e6fd8',               // cap / clothing blue
-  'c': '#1c4a9e',               // blue shade
-  'W': '#f4f4f4',               // white shirt
-  'w': '#c9ced6',               // shirt shade
-  'R': '#d94436',               // red accent
-  'r': '#a52c22',               // red shade
-  'D': '#3a4668',               // pants
-  'd': '#27304a',               // pants shade
-  'O': '#e8862e',               // shoes / can orange
-  'o': '#b45f1a',               // shoe shade
-  'G': '#9aa3ad',               // can silver
-  'g': '#6e7680',               // silver shade
-  'Y': '#f5d23c',               // yellow
-  'B': '#7a4a21',               // brown (crates)
-  'b': '#5c3517',               // brown shade
-  'M': '#8b949e',               // metal
+  '.': null,
+  'K': '#14151d',               // outline / tires
+  'R': '#d0392e',               // player body
+  'r': '#9c2620',               // player shade
+  'B': '#2e6fd8', 'b': '#1c4a9e',   // traffic blue
+  'Y': '#e8b32e', 'y': '#b4821a',   // traffic yellow
+  'G': '#3f9e58', 'g': '#2a6e3c',   // traffic green
+  'D': '#23252f',               // window dark
+  'X': '#ff9d3c',               // taillights
+  'w': '#c9ced6',               // bumper silver
+  'T': '#2b2c36',               // tire
+  'S': '#7a4a21',               // trunk brown
+  's': '#5c3517',               // trunk shade
+  'L': '#2f7a4c',               // palm leaves
+  'l': '#1f5a36',               // palm leaves shade
+  'M': '#8b949e',               // metal post
   'm': '#5f666e',               // metal shade
-  'L': '#c8e64a',               // lime
-  'T': '#3b3b45',               // tire / dark metal
-  'X': '#e8e8f0',               // highlight white
+  'W': '#e8e0d0',               // billboard panel
+  'N': '#f5d23c',               // billboard text
+  'F': '#3a6e40',               // bush
+  'f': '#2a5230',               // bush shade
 };
 
-/* ---------------- Runner: 16w x 22h, 4-frame run cycle ---------------- */
+/* ---------------- Rear-view car, 24w x 14h ---------------- */
 
-const RUN_1 = [
-  '....CCCC........',
-  '...CCCCCC.......',
-  '...CCCCCCC......',
-  '...KKKKKKK......',
-  '...SSSSSSs......',
-  '...SSwSSSs......',
-  '....SSSSs.......',
-  '..WWWWWWWW......',
-  '.WWWWWWWWWW.....',
-  '.WWwWWWWwWW.....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '...SSSSSS.......',
-  '...DDDDDD.......',
-  '...DDDDd........',
-  '..DDD.DDD.......',
-  '..DD...DD.......',
-  '.DDD...DDD......',
-  '.DD.....DD......',
-  '.DD.....ddd.....',
-  'OOO......OOO....',
-  'OOO.......OOO...',
+const CAR_BASE = [
+  '........KKKKKKKK........',
+  '.......KARRAAAAAK.......',
+  '......KADDDDDDDAAK......',
+  '......KADDDDDDDAaK......',
+  '.....KAaAAAAAAAaAAK.....',
+  '....KAAAAAAAAAAAAAAK....',
+  '...KAAxxAAAAAAAAxxAAK...',
+  '...KAaxAAAAAAAAAAxaAK...',
+  '...KKKKKKKKKKKKKKKKKK...',
+  '...KwwKKKKKKKKKKKKwwK...',
+  '...KKKKKKKKKKKKKKKKKK...',
+  '..KTTKK............KKTTK',
+  '..KTTKK............KKTTK',
+  '...KK................KK.',
 ];
 
-const RUN_2 = [
-  '....CCCC........',
-  '...CCCCCC.......',
-  '...CCCCCCC......',
-  '...KKKKKKK......',
-  '...SSSSSSs......',
-  '...SSwSSSs......',
-  '....SSSSs.......',
-  '..WWWWWWWW......',
-  '.WWWWWWWWWW.....',
-  '.WWwWWWWwWW.....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '...SSSSSS.......',
-  '...DDDDDD.......',
-  '...DDDDDD.......',
-  '...DDDD.........',
-  '...DDD..........',
-  '..DDDD..........',
-  '..DD..DDD.......',
-  '.DDD....dd......',
-  'OOO.....OOO.....',
-  'OOO......OOO....',
+/* Skew the cabin rows sideways to fake a steering lean. */
+function skewGrid(rows, shift) {
+  const w = Math.max(...rows.map((r) => r.length));
+  return rows.map((row, i) => {
+    const amount = Math.round(shift * (1 - i / rows.length) * (i < 9 ? 1 : 0.25));
+    if (amount === 0) return row;
+    if (amount > 0) return '.'.repeat(amount) + row.slice(0, w - amount);
+    return row.slice(-amount) + '.'.repeat(-amount);
+  });
+}
+
+function tintGrid(rows, map) {
+  return rows.map((row) => row.replace(/[Aax]/g, (ch) => map[ch] || ch));
+}
+
+const CAR_STRAIGHT = CAR_BASE;
+const CAR_LEFT = skewGrid(CAR_BASE, -3);
+const CAR_RIGHT = skewGrid(CAR_BASE, 3);
+
+const TRAFFIC_BLUE = tintGrid(CAR_BASE, { A: 'B', a: 'b' });
+const TRAFFIC_YELLOW = tintGrid(CAR_BASE, { A: 'Y', a: 'y' });
+const TRAFFIC_GREEN = tintGrid(CAR_BASE, { A: 'G', a: 'g' });
+
+/* ---------------- Palm tree, 22w x 30h ---------------- */
+
+const PALM = [
+  '......LL.....LL.......',
+  '...LLLLLLL.LLLLLL.....',
+  '..LLLlLLLLLLLLLLlL....',
+  '.LLLLllLL..LLllLLLL...',
+  '.LLll..........llLL...',
+  '.LLl....LlLL....lLL...',
+  '.LL....LlLlLL....LL...',
+  '.ll....LlLlL.....ll...',
+  '........LlLL..........',
+  '........LlS...........',
+  '.......LSs............',
+  '.......Ss.............',
+  '......LSs.............',
+  '......Ss..............',
+  '.....LSs..............',
+  '.....Ss...............',
+  '....LSs...............',
+  '....Ss................',
+  '...LSs................',
+  '...Ss.................',
+  '..LSs.................',
+  '..Ss..................',
+  '.LSs..................',
+  '.Ss...................',
+  'LSs...................',
+  'Ss....................',
+  'sS....................',
+  'SS....................',
+  'SS....................',
+  'SS....................',
 ];
 
-const RUN_3 = [
-  '....CCCC........',
-  '...CCCCCC.......',
-  '...CCCCCCC......',
-  '...KKKKKKK......',
-  '...SSSSSSs......',
-  '...SSwSSSs......',
-  '....SSSSs.......',
-  '..WWWWWWWW......',
-  '.WWWWWWWWWW.....',
-  '.WWwWWWWwWW.....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '...SSSSSS.......',
-  '...DDDDDD.......',
-  '..dDDDDD........',
-  '.DDD..DD........',
-  '.DD....DD.......',
-  'DDD.....DDD.....',
-  'DD.......DD.....',
-  'ddd......DD.....',
-  'OOO......OOO....',
-  '.OOO....OOO.....',
+/* ---------------- Billboard, 22w x 16h ("SODA") ---------------- */
+
+const BILLBOARD = [
+  'KKKKKKKKKKKKKKKKKKKKKK',
+  'KWWWWWWWWWWWWWWWWWWWWK',
+  'KWNNN.WWN.WWNN.WWNNNWK',
+  'KWN.WN.WNNN.WNN.WWN.WK',
+  'KWNNNN.WWN.WWNN.WWNNWK',
+  'KWN..N.WNNN.WNN.WWN.WK',
+  'KWNNN..WWN.WWNN.WWNNWK',
+  'KWWWWWWWWWWWWWWWWWWWWK',
+  'KKKKKKKKKKKKKKKKKKKKKK',
+  '.....KMM......MM.....',
+  '.....KMM......MM.....',
+  '.....KMM......MM.....',
+  '.....KmM......Mm.....',
+  '.....KMM......MM.....',
+  '....KMMM....KMMM....',
+  '....KKKK....KKKK....',
 ];
 
-const RUN_4 = [
-  '....CCCC........',
-  '...CCCCCC.......',
-  '...CCCCCCC......',
-  '...KKKKKKK......',
-  '...SSSSSSs......',
-  '...SSwSSSs......',
-  '....SSSSs.......',
-  '..WWWWWWWW......',
-  '.WWWWWWWWWW.....',
-  '.WWwWWWWwWW.....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '...SSSSSS.......',
-  '...DDDDDD.......',
-  '...DDDDDD.......',
-  '....DDDD........',
-  '.....DDD........',
-  '....DDDD........',
-  '...DD..DDD......',
-  '..dd....dd......',
-  '.OOO....OOO.....',
-  'OOO......OOO....',
+/* ---------------- Bush, 12w x 6h ---------------- */
+
+const BUSH = [
+  '...FFFF.....',
+  '.FFFFFFFFF..',
+  'FFfFFFFFFFF.',
+  'FFFFFFFFfFFF',
+  'FfFFFFFFFFFF',
+  'FFFFFfFFFFFf',
 ];
 
-const JUMP = [
-  '....CCCC........',
-  '...CCCCCC.......',
-  '...CCCCCCC......',
-  '...KKKKKKK......',
-  '...SSSSSSs......',
-  '...SSwSSSs..R...',
-  '....SSSSs..R....',
-  '..WWWWWWWW.R....',
-  '.WWWWWWWWWWR....',
-  '.WWwWWWWwWW.....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '...SSSSSS.......',
-  '...DDDDDDd......',
-  '..dDDDDDDD......',
-  '..DDD..DDD......',
-  '..DD....DD......',
-  '.DDD....DDD.....',
-  '.dd......dd.....',
-  'OOO......OOO....',
-  '.OO......OO.....',
-  '................',
-];
-
-const SLIDE = [
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '................',
-  '....CCCC........',
-  '...CCCCCC.......',
-  '..sSSSSSSs..R...',
-  '.WWWWWWWWWWR....',
-  '.DDDDDDDDD......',
-  '.DDDD..DDD......',
-  'OOO......OOOO...',
-  'OOO......OOOO...',
-];
-
-const STUMBLE = [
-  '........CCCC....',
-  '.......CCCCCC...',
-  '......CCCCCCC...',
-  '......KKKKKKK...',
-  '......SSSSSSs...',
-  '...R.SSwSSSs....',
-  '..R..SSSSSs.....',
-  '.R.WWWWWWWW.....',
-  'R.WWWWWWWWWW....',
-  '.WWwWWWWwWW.....',
-  '..WwWWWWwW......',
-  '..SSSSSSSs......',
-  '...DDDDDD.......',
-  '...DDDDd........',
-  '..DDDD..........',
-  '.DD..DDD........',
-  '.D.....DD.......',
-  '.......DDD......',
-  '........dd......',
-  '.....OOO........',
-  '....OOOO........',
-  '................',
-];
-
-/* ---------------- Obstacles ---------------- */
-
-const CRATE = [
-  'BBBBBBBBBBBBBBBB',
-  'BXXXXXXXXXXXXXXb',
-  'BXBBBBBBBBBBBBXb',
-  'BXBXXXXXXXXXXBXb',
-  'BXBXBBBBBBBBXBXb',
-  'BXBXBXXXXXXBXBXb',
-  'BXBXBbbbbbbXBXBb',
-  'BXBXBBBBBBBBXBXb',
-  'BXBXBBBBBBBBXBXb',
-  'BXBXbbbbbbbbXBXb',
-  'BXBBBBBBBBBBBBXb',
-  'BXXXXXXXXXXXXXbb',
-  'BBBBBBBBBBBBBBBB',
-  'BbBBBBBBBBBBBbBb',
-  'BbbBBBBBBBBBBbbB',
-  'BBBBBBBBBBBBBBBB',
-];
-
-const CONE = [
-  '.......R........',
-  '.......R........',
-  '......XRX.......',
-  '......XRX.......',
-  '.....XXRXX......',
-  '.....RRRRR......',
-  '....XXRXXRX.....',
-  '....XRRRRRX.....',
-  '...XXXRXXXRX....',
-  '...XRRRRRRRX....',
-  '..XXXXRXXXXRX...',
-  '..XRRRRRRRRRX...',
-  '.XXXXXRMXXXXX...',
-  '.XRRRRRRRRRRX...',
-  'XXXXXXXXXXXXXX..',
-  'XXXXXXXXXXXXXX..',
-];
-
-const BARRIER = [
-  'MYYYYYYYYYYYYYYM',
-  'MYXXXXXXXXXXXXYM',
-  'MYRRRRRRRRRRRRYM',
-  'MYXXXXXXXXXXXXYM',
-  'MYYYYYYYYYYYYYYM',
-  'MYYYYYYYYYYYYYYM',
-  'TTTTTTTTTTTTTTTT',
-  'TTTTTTTTTTTTTTTT',
-  '..mm........mm..',
-  '..mm........mm..',
-  '..mm........mm..',
-  '..mm........mm..',
-  '..Tm........mT..',
-  '..TT........TT..',
-  '..TT........TT..',
-  '..TT........TT..',
-];
-
-/* Tall truck: must dodge, cannot jump (24w x 30h) */
-const TRUCK = [
-  'GGGGGGGGGGGGGGGGGGGGKKKKKKKK',
-  'GXXXXXXXXXXXXXXXXXXGKTTTTTTK',
-  'GXCCCCCCCCCCCCCCCCXGKTOOOOTK',
-  'GXCXXXXXXXXXXXXXXCXGKTTOOOTK',
-  'GXCCGGGGGGGGGGGGCCXGKTOOOOTK',
-  'GXCCGXXXXXXXXXXGCCXGKTTTTTTK',
-  'GXCCGXCCCCCCCCGXCXGKKKKKKKKK',
-  'GXCCGXCKKKKKKCGXCXGKKKKKKKKK',
-  'GXCCGXCKWWWWKCGXCXGGGGGGGGGK',
-  'GXCCGXCKWSSWKCGXCXGMMMMMMMMK',
-  'GXCCGXCKWSSWKCGXCXGMXXXXXXmK',
-  'GXCCGXCKWWWWKCGXCXGMXOOOOXmK',
-  'GXCCGXCKKKKKKCGXCXGMXOOOOXmK',
-  'GXCCGXCCCCCCCCGXCXGMXXXXXXmK',
-  'GXCCGGGGGGGGGGGGCCXGMMMMMMmK',
-  'GXCCCCCCCCCCCCCCCCXGGGGGGGGK',
-  'GXXXXXXXXXXXXXXXXXXGKKKKKKKK',
-  'GGGGGGGGGGGGGGGGGGGKKKKKKKKK',
-  'TTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-  'TTTTTTTTTTTTTTTTTTTTTTTTTTTT',
-  '.TTT.............TTT........',
-  '.TTT.............TTT........',
-  '.TTT.............TTT........',
-  '.TTT.............TTT........',
-  '.TTTT...........TTTT........',
-  '.TTTTT.........TTTTT........',
-  '..TTTTTTTTTTTTTTTT..........',
-  '..TTTTTTTTTTTTTTTT..........',
-  '...TTTTTTTTTTTTTT...........',
-  '....TTTTTTTTTTTT............',
-];
-
-/* ---------------- Collectible: soda can (8x12) */
-const CAN = [
-  '..GGGG..',
-  '.Gggggg.',
-  '.GXXXXG.',
-  '.GRRRRG.',
-  '.GRRRRG.',
-  '.GRRRRG.',
-  '.GRRRRG.',
-  '.GRRRRG.',
-  '.GXXXXG.',
-  '.GRRRRG.',
-  '.Gggggg.',
-  '..GGGG..',
-];
-
-/* ---------------- Sprite registry ---------------- */
+/* ---------------- Registry ---------------- */
 
 const SPRITES = {
-  run1: RUN_1, run2: RUN_2, run3: RUN_3, run4: RUN_4,
-  jump: JUMP, slide: SLIDE, stumble: STUMBLE,
-  crate: CRATE, cone: CONE, barrier: BARRIER, truck: TRUCK,
-  can: CAN,
+  carStraight: CAR_STRAIGHT,
+  carLeft: CAR_LEFT,
+  carRight: CAR_RIGHT,
+  trafficBlue: TRAFFIC_BLUE,
+  trafficYellow: TRAFFIC_YELLOW,
+  trafficGreen: TRAFFIC_GREEN,
+  palm: PALM,
+  billboard: BILLBOARD,
+  bush: BUSH,
 };
 
-/* Pre-render each sprite to an offscreen canvas for fast drawing. */
+/* Pre-render every sprite (and per-variant) to offscreen canvases. */
 const SpriteCache = {};
-function buildSprites(scale) {
+function buildSprites() {
   for (const [name, rows] of Object.entries(SPRITES)) {
-    const h = rows.length;
-    const w = Math.max(...rows.map(r => r.length));
-    const cv = document.createElement('canvas');
-    cv.width = w * scale;
-    cv.height = h * scale;
-    const ctx = cv.getContext('2d');
-    for (let y = 0; y < h; y++) {
-      const row = rows[y];
-      for (let x = 0; x < row.length; x++) {
-        const color = PALETTE[row[x]];
-        if (!color) continue;
-        ctx.fillStyle = color;
-        ctx.fillRect(x * scale, y * scale, scale, scale);
-      }
-    }
-    SpriteCache[name] = cv;
+    SpriteCache[name] = renderGrid(rows);
   }
 }
 
-function drawSprite(ctx, name, x, y, flip = false, shadowAlpha = 0) {
+function renderGrid(rows) {
+  const h = rows.length;
+  const w = Math.max(...rows.map((r) => r.length));
+  const cv = document.createElement('canvas');
+  cv.width = w;
+  cv.height = h;
+  const c = cv.getContext('2d');
+  for (let y = 0; y < h; y++) {
+    const row = rows[y];
+    for (let x = 0; x < row.length; x++) {
+      const color = PALETTE[row[x]];
+      if (!color) continue;
+      c.fillStyle = color;
+      c.fillRect(x, y, 1, 1);
+    }
+  }
+  return cv;
+}
+
+/* Draw a sprite scaled so its width equals destW, bottom anchored at (cx, baseY). */
+function drawScaled(ctx, name, cx, baseY, destW, clipY) {
   const cv = SpriteCache[name];
   if (!cv) return;
-  if (shadowAlpha > 0) {
-    ctx.save();
-    ctx.globalAlpha = shadowAlpha;
-    ctx.filter = 'brightness(0)';
-    ctx.drawImage(cv, x, y);
-    ctx.restore();
+  const destH = destW * (cv.height / cv.width);
+  const dx = cx - destW / 2;
+  const dy = baseY - destH;
+  let sH = cv.height, dH = destH;
+  if (clipY != null && dy + destH > clipY) {
+    dH = clipY - dy;
+    if (dH <= 0) return;
+    sH = (dH / destH) * cv.height;
   }
-  if (flip) {
-    ctx.save();
-    ctx.translate(x + cv.width, y);
-    ctx.scale(-1, 1);
-    ctx.drawImage(cv, 0, 0);
-    ctx.restore();
-  } else {
-    ctx.drawImage(cv, x, y);
-  }
+  ctx.drawImage(cv, 0, 0, cv.width, sH, dx, dy, destW, dH);
 }
