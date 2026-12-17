@@ -38,8 +38,11 @@ On touch devices, on-screen GAS / BRAKE / steer buttons appear automatically.
 - 24 traffic cars in three colors share the road; rear-ending one cuts
   your speed and shakes the screen.
 - Checkpoint timer: 70 seconds to start, +25s at each of the two
-  checkpoints per lap; the run ends when the clock hits zero.
+  checkpoints per lap, announced with a rising chiptune fanfare; the run
+  ends when the clock hits zero.
 - Score accrues with speed and distance; best score persists.
+- Original chiptune soundtrack: an upbeat four-bar driving loop under the
+  gameplay plus the checkpoint fanfare, all synthesized live in WebAudio.
 
 ## Structure
 
@@ -49,7 +52,7 @@ css/style.css     layout, scaling, mobile controls
 js/sprites.js     pixel-art cars (steer poses + traffic tints), palms, billboards
 js/world.js       dusk sky, sun, clouds, parallax mountain ridges, vignette
 js/road.js        pseudo-3D road engine: track build, projection, rendering, fog
-js/audio.js       procedural WebAudio effects + speed-pitched engine hum
+js/audio.js       procedural WebAudio effects, engine hum, chiptune music + fanfare
 js/game.js        game loop, driving physics, traffic, checkpoints, HUD
 server.js         zero-dependency static file server (npm start)
 ```

@@ -61,12 +61,14 @@ const Game = {
     this.state = 'playing';
     Sfx.unlock();
     Engine.start();
+    Music.start();
     Sfx.start();
   },
 
   gameOver() {
     this.state = 'gameover';
     Engine.stop();
+    Music.stop();
     Sfx.gameover();
     const best = Number(localStorage.getItem('sodadash_best') || 0);
     if (this.score > best) localStorage.setItem('sodadash_best', this.score);
@@ -165,7 +167,7 @@ function update(dt) {
     if (crossed || wrapped) {
       g.time += CHECKPOINT_BONUS;
       flash(`CHECKPOINT +${CHECKPOINT_BONUS}s`);
-      Sfx.checkpoint();
+      Music.fanfare();
     }
   }
 
