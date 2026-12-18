@@ -260,7 +260,7 @@ function draw() {
 
   const info = Road.render(ctx, canvas.width, canvas.height, g.position, g.playerX, g.cars);
 
-  drawPlayerCar(info);
+  drawPlayerCar();
 
   for (const p of g.particles) {
     ctx.globalAlpha = Math.min(1, p.life / 18);
@@ -277,18 +277,19 @@ function draw() {
   if (g.state === 'gameover') drawGameOver();
 }
 
-function drawPlayerCar(info) {
+function drawPlayerCar() {
   const g = Game;
   const speedPercent = g.speed / MAX_SPEED;
-  const destW = (24 * (Road.CAM_D / Road.playerZ()) * canvas.width * (0.22 / 24) * Road.ROAD_W) / 2;
-  const destH = destW * (14 / 24);
+  const sprite = SpriteCache.carStraight;
+  const destW = Road.spriteWidth('carStraight', Road.CAM_D / Road.playerZ(), canvas.width);
+  const destH = destW * (sprite.height / sprite.width);
   const bounce = keys.gas ? Math.sin(g.position / 12) * speedPercent * 2.4 : 0;
   const offroad = Math.abs(g.playerX) > 1 && g.speed > 100
     ? (Math.random() - 0.5) * 5 * speedPercent : 0;
-  const name = keys.left ? 'carLeft' : keys.right ? 'carRight' : 'carStraight';
+  const rot = keys.left ? -0.09 : keys.right ? 0.09 : 0;
   const cx = canvas.width / 2;
   const baseY = canvas.height * 0.93 + bounce + offroad;
-  drawScaled(ctx, name, cx, baseY, destW, null);
+  drawScaled(ctx, 'carStraight', cx, baseY, destW, null, rot);
 }
 
 function drawHUD() {
